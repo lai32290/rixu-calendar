@@ -75,7 +75,7 @@
       <section class="schedule" aria-label="行程">
         <div class="schedule-scroll" id="rixu-schedule" tabindex="0" aria-label="行事曆時間表"></div>
         <div class="schedule-foot">
-          <span class="drag-tip"><span data-icon="move"></span><span>拖曳可移動，拖曳邊緣可調整長度<span class="context-tip">・右鍵可複製</span></span></span>
+          <span class="drag-tip"><span data-icon="move"></span><span>拖曳可移動，拖曳邊緣可調整長度<span class="context-tip">・右鍵可複製或刪除</span></span></span>
           <span id="rixu-event-count"></span>
         </div>
       </section>
@@ -161,6 +161,8 @@
     <button type="button" role="menuitem" data-action="copy-event"><span data-icon="copy"></span>複製活動</button>
     <button type="button" role="menuitem" data-action="paste-event"><span data-icon="paste"></span>貼上活動</button>
     <button type="button" role="menuitem" data-action="duplicate-event"><span data-icon="edit"></span>建立副本並編輯</button>
+    <button type="button" role="menuitem" class="delete-button" data-action="delete-menu-event"><span data-icon="trash"></span>刪除活動</button>
+    <button type="button" role="menuitem" class="delete-button" data-action="delete-menu-calendar"><span data-icon="trash"></span>刪除行事曆</button>
   </div>
   <div id="rixu-event-tooltip" class="event-tooltip" aria-hidden="true" hidden>
     <strong class="tooltip-title"></strong>
@@ -669,6 +671,7 @@
     edit:'<path d="m14 6 4 4M5 19l4.8-1.1L20 7.7 16.3 4 6.1 14.2 5 19Z"/>',
     lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4m-4 4v2"/>',
     unlock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2m-3.5 10v2"/>',
+    trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5m4-5v5"/>',
     close:'<path d="m6 6 12 12M18 6 6 18"/>',
     check:'<path d="m5 12 4 4L19 6"/>',
   };
@@ -1444,13 +1447,24 @@
       find('[data-action="delete-event"]').textContent = '確認刪除';
       return;
     }
-    const removed = editingEvent;
+    eventModal.close();
+    removeEvent(editingEvent);
+  }
+
+  function removeEvent(removed) {
     const previousEvents = state.events;
     state.events = state.events.filter(event => event.id !== removed.id);
     save();
-    eventModal.close();
     render();
     recordChange(previousEvents,'活動已刪除','活動已還原');
+  }
+
+  function deleteMenuEvent() {
+    const source = menuEvent();
+    if (!source || eventCalendar(source)?.locked) return;
+    dismissEventMenu();
+    removeEvent(source);
+    schedule.focus({preventScroll:true});
   }
 
   function clearExamples() {
@@ -1484,6 +1498,14 @@
     recordChange(previousEvents,'行事曆已刪除','行事曆已還原',() => {
       if (!calendarById(calendar.id)) state.calendars.splice(index,0,calendar);
     });
+  }
+
+  function deleteMenuCalendar() {
+    const calendar = eventMenuContext?.calendar;
+    if (!calendar || calendar.locked) return;
+    dismissEventMenu(true);
+    openCalendar(calendar);
+    deleteCalendar(); // first call only shows the confirmation
   }
 
   function applySidebar() {
@@ -1802,7 +1824,28 @@
     find('[data-action="copy-event"]').hidden = !record;
     find('[data-action="duplicate-event"]').hidden = !record;
     find('[data-action="duplicate-event"]').disabled = !availableCalendar(record && eventCalendar(record));
+    find('[data-action="delete-menu-event"]').hidden = !record;
+    find('[data-action="delete-menu-event"]').disabled = Boolean(record && eventCalendar(record)?.locked);
+    find('[data-action="paste-event"]').hidden = false;
     find('[data-action="paste-event"]').disabled = !copiedEvent || !availableCalendar(eventCalendar(copiedEvent));
+    find('[data-action="delete-menu-calendar"]').hidden = true;
+    placeEventMenu('活動選項',x,y);
+  }
+
+  function showCalendarMenu(row,x,y) {
+    const calendar = calendarById(row.dataset.sidebarCalendar);
+    clearCardPreview();
+    dataMenu.open = false;
+    eventMenuContext = {calendar,trigger:row.querySelector('[data-calendar-grip]')};
+    eventMenu.querySelectorAll('button').forEach(button => {
+      button.hidden = button.dataset.action !== 'delete-menu-calendar';
+    });
+    find('[data-action="delete-menu-calendar"]').disabled = Boolean(calendar.locked);
+    placeEventMenu('行事曆選項',x,y);
+  }
+
+  function placeEventMenu(label,x,y) {
+    eventMenu.setAttribute('aria-label',label);
     eventMenu.hidden = false;
     const left = Math.max(6,Math.min(x,window.innerWidth-eventMenu.offsetWidth-6));
     const top = Math.max(6,Math.min(y,window.innerHeight-eventMenu.offsetHeight-6));
@@ -1922,6 +1965,8 @@
     'keep-editing':() => closeDiscard(false),
     'discard-changes':() => closeDiscard(true),
     'delete-event':deleteEvent,
+    'delete-menu-event':deleteMenuEvent,
+    'delete-menu-calendar':deleteMenuCalendar,
     'delete-calendar':deleteCalendar,
     'copy-event':copyEvent,
     'paste-event':pasteEvent,
@@ -2034,6 +2079,12 @@
     }
   });
 
+  calendarList.addEventListener('contextmenu', event => {
+    const row = event.target.closest('[data-sidebar-calendar]');
+    if (!row) return;
+    event.preventDefault();
+    if (!calendarDrag?.active) showCalendarMenu(row,event.clientX,event.clientY);
+  });
   calendarList.addEventListener('change', event => {
     const calendar = calendarById(event.target.dataset.filter);
     if (!calendar) return;
