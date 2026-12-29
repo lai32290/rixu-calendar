@@ -20,6 +20,7 @@
           <button type="button" data-action="export-json"><span data-icon="download"></span>匯出 JSON</button>
         </div>
       </details>
+      <button type="button" class="button quick-button" data-action="quick-add" aria-label="快速新增" title="快速新增多項活動"><span data-icon="quick"></span><span>快速新增</span></button>
       <button type="button" class="button primary" data-action="new-event"><span data-icon="plus"></span>新增活動</button>
     </div>
     <input type="file" id="rixu-json-file" accept=".json,application/json" aria-label="選擇 JSON 檔案" hidden>
@@ -135,6 +136,28 @@
     </form>
   </dialog>
 
+  <dialog class="modal" id="rixu-quick-modal" aria-labelledby="rixu-quick-title">
+    <form id="rixu-quick-form" novalidate>
+      <header class="modal-head"><div class="modal-symbol" data-icon="quick"></div><button type="button" class="icon-button close" data-action="close" aria-label="關閉" data-icon="close"></button></header>
+      <h2 id="rixu-quick-title">快速新增</h2>
+      <label class="field" for="rixu-quick-lines">活動清單 <small>每行一項，先寫時間再寫名稱</small></label>
+      <div id="rixu-quick-example" class="quick-example"><strong>範例</strong><pre>明天 14:00-15:00 開會
+2027-01-20
+09:00-10:00 讀書
+-10:30 休息
+12:00 午餐</pre></div>
+      <textarea id="rixu-quick-lines" name="lines" class="export-text quick-lines" rows="5" aria-describedby="rixu-quick-example rixu-quick-hint"></textarea>
+      <p id="rixu-quick-hint" class="quick-hint"></p>
+      <fieldset class="membership"><legend>行事曆</legend><div id="rixu-quick-calendars" class="membership-list"></div></fieldset>
+      <p id="rixu-quick-status" class="quick-status" role="status"></p>
+      <ul id="rixu-quick-preview" class="quick-preview" aria-label="預覽" tabindex="0" hidden></ul>
+      <p class="form-error" role="alert" hidden></p>
+      <footer class="modal-foot">
+        <div class="modal-actions"><button type="button" class="button" data-action="close">取消</button><button type="submit" class="button primary">新增活動</button></div>
+      </footer>
+    </form>
+  </dialog>
+
   <dialog class="modal small-modal" id="rixu-calendar-modal" aria-labelledby="rixu-calendar-title">
     <form id="rixu-calendar-form" novalidate>
       <header class="modal-head"><div class="modal-symbol" data-icon="layers"></div><button type="button" class="icon-button close" data-action="close" aria-label="關閉" data-icon="close"></button></header>
@@ -161,6 +184,7 @@
     <h3>活動</h3>
     <dl class="help-list">
       <div><dt>新增</dt><dd>點選時間表的空白處，或按「新增活動」。</dd></div>
+      <div><dt>快速新增</dt><dd>按「快速新增」，輸入或貼上多行文字，例如「明天 14:00-15:00 開會」。日期單獨一行時，適用於下方各行；「-10:30 休息」會從上一項的結束時間開始，到 10:30 結束；也可貼上 Excel 的「日期、開始、結束、名稱」欄位。</dd></div>
       <div><dt>編輯</dt><dd>點選活動。</dd></div>
       <div><dt>移動</dt><dd>拖曳活動；觸控裝置請先長按再拖曳。</dd></div>
       <div><dt>調整長度</dt><dd>拖曳活動的結束邊緣，或將游標移到活動上，按住 <kbd>Ctrl</kbd> 並捲動滾輪。</dd></div>
@@ -566,6 +590,22 @@
     display:block; width:100%; padding:9px; border:1px solid var(--line); border-radius:7px;
     background:var(--canvas); font:12px/1.5 system-ui, sans-serif;
   }
+  #rixu-calendar .quick-lines { background:white; font-size:13px }
+  #rixu-calendar .field:has(+ .quick-example) { margin-bottom:5px }
+  #rixu-calendar .quick-example { display:flex; gap:12px; margin-bottom:8px; padding:7px 10px; border-radius:7px; background:var(--soft); font-size:12px }
+  #rixu-calendar .quick-example strong { flex:none; color:var(--purple-deep) }
+  #rixu-calendar .quick-example pre { margin:0; font:inherit; white-space:pre-wrap }
+  #rixu-calendar .quick-hint { margin:5px 0 12px; color:var(--muted); font-size:12px }
+  #rixu-calendar .quick-status { font-size:12px; font-weight:650 }
+  #rixu-calendar .quick-preview {
+    max-height:210px; overflow:auto; margin:6px 0 0; padding:4px 10px 8px; list-style:none;
+    border:1px solid var(--line); border-radius:7px; background:var(--canvas); font-size:12px;
+  }
+  #rixu-calendar .quick-preview li { display:grid; grid-template-columns:92px minmax(0,1fr); gap:8px; padding:3px 0; overflow-wrap:anywhere }
+  #rixu-calendar .quick-preview time { color:var(--muted); font-variant-numeric:tabular-nums }
+  #rixu-calendar .quick-preview .quick-day { display:block; margin-top:4px; font-weight:650; color:var(--purple-deep) }
+  #rixu-calendar .quick-preview .quick-error { margin:2px 0; padding:4px 6px; border-radius:5px; background:#fff1f4; color:#872039 }
+  #rixu-calendar .modal [type=submit]:disabled { opacity:.45; cursor:default }
   #rixu-calendar .date-pair { display:grid; grid-template-columns:minmax(0,1fr) minmax(105px,.7fr); gap:8px }
   #rixu-calendar .time-picker {
     display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); gap:2px; align-items:center;
@@ -630,7 +670,8 @@
     #rixu-calendar .topbar { height:60px; padding:0 13px; gap:8px }
     #rixu-calendar .top-divider, #rixu-calendar .top-label { display:none }
     #rixu-calendar .topbar .primary { padding-inline:9px }
-    #rixu-calendar .data-menu summary { padding-inline:9px }
+    #rixu-calendar .data-menu summary, #rixu-calendar .quick-button { padding-inline:9px }
+    #rixu-calendar .quick-button span:nth-child(2) { display:none }
     #rixu-calendar .app-body { display:block; min-height:calc(100dvh - 60px) }
     #rixu-calendar .sidebar { padding:12px 13px; border-right:0; border-bottom:1px solid var(--line) }
     #rixu-calendar .mini { max-width:260px }
@@ -645,14 +686,19 @@
   @media (pointer:coarse) {
     #rixu-calendar .calendar-edit, #rixu-calendar .calendar-lock { opacity:1; width:30px; height:36px }
     #rixu-calendar .calendar-grip { width:34px; height:36px }
-    #rixu-calendar .field input, #rixu-calendar .field textarea, #rixu-calendar .date-pair input { font-size:16px }
+    #rixu-calendar .field input, #rixu-calendar .field textarea, #rixu-calendar .date-pair input, #rixu-calendar .quick-lines { font-size:16px }
   }
   @media (any-pointer:coarse) {
     #rixu-calendar .touch-duplicate { display:inline-flex }
     #rixu-calendar .context-tip { display:none }
     #rixu-calendar .resize-handle::after { opacity:.5 }
   }
+  @media (max-width:420px) {
+    #rixu-calendar .wordmark strong { display:none }
+  }
   @media (max-width:365px) {
+    #rixu-calendar .topbar { padding:0 8px }
+    #rixu-calendar .topbar, #rixu-calendar .top-actions { gap:4px }
     #rixu-calendar .data-menu summary span:nth-child(2) { display:none }
   }
   @media (max-width:500px) {
@@ -669,6 +715,8 @@
   const calendarList = find('#rixu-calendar-list');
   const eventModal = find('#rixu-event-modal');
   const calendarModal = find('#rixu-calendar-modal');
+  const quickModal = find('#rixu-quick-modal');
+  const quickForm = find('#rixu-quick-form');
   const exportModal = find('#rixu-export-modal');
   const helpModal = find('#rixu-help-modal');
   const discardModal = find('#rixu-discard-modal');
@@ -701,6 +749,7 @@
     calendar:'<rect x="3.5" y="5.5" width="17" height="15" rx="2"/><path d="M8 3.5v4m8-4v4m-12.5 3h17"/>',
     plus:'<path d="M12 5v14M5 12h14"/>',
     minus:'<path d="M5 12h14"/>',
+    quick:'<path d="M4 6h16M4 12h9M4 18h7m7-4v7m-3.5-3.5h7"/>',
     panel:'<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M9 5v14"/>',
     data:'<path d="M4 8h16m-4-4 4 4-4 4M20 16H4m4-4-4 4 4 4"/>',
     upload:'<path d="M12 16V4m-4 4 4-4 4 4M4 16v4h16v-4"/>',
@@ -1387,6 +1436,119 @@
     return dayKey(parsed) === date && timeKey(parsed) === time ? parsed.getTime() : NaN;
   }
 
+  function parseQuickLine(line, inheritedDay, previousEnd) {
+    // One-to-one replacements keep positions, so the title can be cut from the original text.
+    const text = line.replace(/[０-９：－～／　]/g,char => char === '　' ? ' ' : String.fromCharCode(char.charCodeAt(0)-0xfee0));
+    const date = text.match(/^(?:(\d{4})[-/](\d{1,2})[-/](\d{1,2})|(\d{1,2})\/(\d{1,2})|(?:(\d{4})\s*年\s*)?(\d{1,2})\s*月\s*(\d{1,2})\s*[日號]|(今天|明天|後天))(?!\d)(?:\s*(?:[(（](?:週|周|星期|禮拜)?[一二三四五六日天][)）]|(?:週|周|星期|禮拜)[一二三四五六日天]))?\s*/);
+    let day = inheritedDay;
+    if (date) {
+      const [,y1,m1,d1,m2,d2,y3,m3,d3,relative] = date;
+      day = relative
+        ? dayKey(addDays(today(),['今天','明天','後天'].indexOf(relative)))
+        : (y1 || y3 || inheritedDay.slice(0,4)) + '-' + pad(m1 || m2 || m3) + '-' + pad(d1 || d2 || d3);
+      if (!Number.isFinite(submittedDate(day,'12:00'))) return {error:'日期無效'};
+    }
+    let rest = text.slice(date?.[0].length || 0);
+    if (date && !rest) return {day};
+    if (/^[-–—~〜至]\d/.test(rest)) {
+      if (date || previousEnd === null) return {error:'找不到上一項的結束時間'};
+      const start = new Date(previousEnd);
+      day = dayKey(start);
+      rest = timeKey(start) + rest;
+    }
+    const time = rest.match(/^(\d{1,2}):(\d{2})(?![:\d])(?:(?:\s*[-–—~〜至]\s*|\s+)(\d{1,2}):(\d{2})(?![:\d]))?\s*/);
+    if (!time) return {error:'找不到開始時間'};
+    const remaining = rest.length-time[0].length;
+    const title = remaining ? line.slice(-remaining).replace(/\s+/g,' ') : '';
+    if (/^(?:[-–—~〜至]\s*\d|\d{1,2}:\d)/.test(rest.slice(time[0].length))) return {error:'結束時間無效'};
+    if (!title) return {error:'缺少活動名稱'};
+    if (title.length > 100) return {error:'活動名稱超過 100 個字'};
+    const start = submittedDate(day,pad(time[1]) + ':' + time[2]);
+    let end = time[3] ? submittedDate(day,pad(time[3]) + ':' + time[4]) : start;
+    if (end < start) end = submittedDate(dayKey(addDays(fromDay(day),1)),pad(time[3]) + ':' + time[4]);
+    if (!Number.isFinite(start) || !Number.isFinite(end)) return {error:'時間無效'};
+    return {day,event:{title,start,end}};
+  }
+
+  function parseQuickAdd(text) {
+    let headingDay = dayKey(selected);
+    let lastDay = headingDay;
+    let previousEnd = null;
+    const rows = [];
+    text.split(/\r?\n/).forEach((raw,index) => {
+      const line = raw.trim();
+      if (!line) return;
+      // A leading tab is an empty Excel date cell, so it continues the date of the row above.
+      const row = parseQuickLine(line,raw.startsWith('\t') ? lastDay : headingDay,previousEnd);
+      previousEnd = row.event && row.event.end > row.event.start ? row.event.end : null;
+      if (row.day) lastDay = row.day;
+      if (row.error) rows.push({line:index+1,text:line,error:row.error});
+      else if (row.event) rows.push(row);
+      else headingDay = row.day;
+    });
+    return rows;
+  }
+
+  function updateQuickPreview() {
+    const rows = parseQuickAdd(quickForm.elements.lines.value);
+    const errors = rows.filter(row => row.error).length;
+    const count = rows.length-errors;
+    let day = null;
+    const preview = find('#rixu-quick-preview');
+    preview.innerHTML = rows.map(row => {
+      if (row.error) return '<li class="quick-error"><strong>第 ' + row.line + ' 行</strong><span>' + row.error + '：' + escape(row.text) + '</span></li>';
+      const {title,start,end} = row.event;
+      const heading = row.day === day ? '' : '<li class="quick-day">' + longDate(fromDay(row.day)) + '</li>';
+      day = row.day;
+      return heading + '<li><time>' + timeKey(new Date(start)) + (end > start ? ' – ' + timeKey(new Date(end)) : '') +
+        (dayKey(new Date(end)) === row.day ? '' : '<br>隔日結束') + '</time><span>' + escape(title) + '</span></li>';
+    }).join('');
+    preview.hidden = !rows.length;
+    find('#rixu-quick-status').textContent = !rows.length ? '' : count + ' 項活動' + (errors ? '，' + errors + ' 行需要修正' : '');
+    const submit = quickForm.querySelector('[type="submit"]');
+    submit.disabled = !count || errors > 0;
+    submit.textContent = count ? '新增 ' + count + ' 項活動' : '新增活動';
+    error(quickForm);
+  }
+
+  function openQuickAdd() {
+    if (!state.calendars.length) return openCalendar();
+    const calendar = availableCalendar();
+    if (!calendar) return notify('請先解鎖或新增行事曆');
+    clearCardPreview();
+    quickForm.reset();
+    find('#rixu-quick-hint').textContent = '日期單獨一行時，適用於下方各行。以「-」開頭時，從上一項的結束時間開始。未寫日期的活動會加到 ' + longDate(selected) + '。';
+    find('#rixu-quick-calendars').innerHTML = state.calendars.filter(choice => !choice.locked).map(choice =>
+      calendarControl(choice,choice.id === calendar.id,'event')).join('');
+    updateQuickPreview();
+    formSnapshots.set(quickForm,formSnapshot(quickForm));
+    quickModal.showModal();
+    quickForm.elements.lines.focus();
+  }
+
+  function saveQuickAdd() {
+    const data = new FormData(quickForm);
+    const rows = parseQuickAdd(data.get('lines'));
+    if (!rows.length || rows.some(row => row.error)) return;
+    const calendar = calendarById(data.get('calendarId'));
+    if (!calendar || calendar.locked) return error(quickForm,'請選擇未鎖定的行事曆。');
+    const events = rows.map(row => ({id:uid(),...row.event,calendarIds:[calendar.id],notes:''}));
+    const previousEvents = state.events;
+    state.events = [...state.events,...events];
+    calendar.visible = true;
+    save();
+    quickModal.close();
+    showSavedEvent(events.reduce((earliest,event) => event.start < earliest.start ? event : earliest));
+    recordChange(previousEvents,'已新增 ' + events.length + ' 項活動','已復原新增活動');
+  }
+
+  quickForm.elements.lines.addEventListener('input',updateQuickPreview);
+  quickForm.elements.lines.addEventListener('keydown', event => {
+    if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey) || event.isComposing) return;
+    event.preventDefault();
+    saveQuickAdd();
+  });
+
   function saveEvent() {
     if (editingEvent && eventCalendar(editingEvent)?.locked) return;
     const data = new FormData(eventForm);
@@ -1474,7 +1636,7 @@
     notify(editingCalendar ? '行事曆已更新' : '行事曆已新增');
   }
 
-  for (const [form, submit] of [[eventForm,saveEvent],[calendarForm,saveCalendar]]) {
+  for (const [form, submit] of [[eventForm,saveEvent],[quickForm,saveQuickAdd],[calendarForm,saveCalendar]]) {
     form.addEventListener('submit', event => {
       event.preventDefault();
       submit();
@@ -1979,7 +2141,7 @@
       (event.clientX < left || event.clientX >= right || event.clientY < top || event.clientY >= bottom);
   }
 
-  for (const modal of [eventModal,calendarModal,exportModal,helpModal,discardModal]) {
+  for (const modal of [eventModal,quickModal,calendarModal,exportModal,helpModal,discardModal]) {
     const close = () => modal === discardModal ? closeDiscard(false) : requestClose(modal);
     let pressedOutside = false;
     modal.addEventListener('pointerdown', event => { pressedOutside = outsideDialog(event,modal); });
@@ -1996,6 +2158,7 @@
   const actions = {
     'help':() => helpModal.showModal(),
     'new-event':() => openEvent(selected),
+    'quick-add':openQuickAdd,
     'new-calendar':() => openCalendar(),
     'toggle-sidebar':toggleSidebar,
     'zoom-in':() => changeZoom(1),
