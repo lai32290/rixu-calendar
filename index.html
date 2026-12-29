@@ -53,6 +53,10 @@
         <div class="toolbar">
           <div class="date-controls">
             <button type="button" class="button today-button" data-action="today">今天</button>
+            <span class="jump-date">
+              <button type="button" class="button" data-action="jump-date" aria-label="跳到指定日期" title="跳到指定日期" data-icon="calendar"></button>
+              <input type="date" id="rixu-jump-date" tabindex="-1" aria-hidden="true">
+            </span>
             <div class="arrows">
               <button type="button" class="icon-button" data-action="prev" aria-label="上一段" data-icon="left"></button>
               <button type="button" class="icon-button" data-action="next" aria-label="下一段" data-icon="right"></button>
@@ -175,7 +179,7 @@
     </dl>
     <h3>其他</h3>
     <dl class="help-list">
-      <div><dt>切換日期</dt><dd>在「日」檢視按 <kbd>←</kbd> <kbd>→</kbd>。</dd></div>
+      <div><dt>切換日期</dt><dd>按「今天」旁的日曆圖示，可跳到指定日期。在「日」檢視也可按 <kbd>←</kbd> <kbd>→</kbd>。</dd></div>
       <div><dt>復原</dt><dd>按 <kbd>Ctrl</kbd>＋<kbd>Z</kbd>（Mac 為 <kbd>⌘</kbd>＋<kbd>Z</kbd>）。重新整理頁面後無法復原。</dd></div>
       <div><dt>備份</dt><dd>資料只儲存在此瀏覽器。用「資料」→「匯出 JSON」備份，再用「匯入 JSON」還原。</dd></div>
     </dl>
@@ -345,6 +349,9 @@
   #rixu-calendar .display-controls, #rixu-calendar .views { display:flex; align-items:center }
   #rixu-calendar .toolbar { gap:10px; padding-bottom:2px; flex-wrap:wrap; min-width:0 }
   #rixu-calendar .date-controls { gap:8px }
+  #rixu-calendar .jump-date { position:relative; display:inline-flex }
+  #rixu-calendar .jump-date .button { position:relative; z-index:1; width:37px; padding:0; color:var(--muted) }
+  #rixu-calendar .jump-date input { position:absolute; inset:0; width:100%; height:100%; padding:0; border:0; opacity:0 }
   #rixu-calendar .arrows { background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:2px }
   #rixu-calendar .arrows .icon-button { width:30px; height:31px; border-radius:6px }
   #rixu-calendar .zoom-controls { background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:2px }
@@ -684,6 +691,7 @@
   const dragFeedbackDetail = dragFeedback.querySelector('.drag-feedback-detail');
   const fileInput = find('#rixu-json-file');
   const notesToggle = find('#rixu-show-notes');
+  const jumpInput = find('#rixu-jump-date');
   const sidebarMedia = matchMedia('(max-width: 700px)');
   const zoomLevels = [.75,1,1.25,1.5,1.75,2];
   const storageKey = 'rixu.calendar.v1';
@@ -1999,6 +2007,7 @@
     'mini-prev':() => { miniMonth = shiftMonth(miniMonth,-1); renderSidebar(); },
     'mini-next':() => { miniMonth = shiftMonth(miniMonth,1); renderSidebar(); },
     'today':() => pickDate(today()),
+    'jump-date':() => { jumpInput.value = dayKey(selected); jumpInput.showPicker(); },
     'prev':() => navigate(-1),
     'next':() => navigate(1),
     'close':button => requestClose(button.closest('dialog')),
@@ -2051,6 +2060,9 @@
     if (!eventMenu.contains(event.target)) dismissEventMenu();
   });
   fileInput.addEventListener('change',importJson);
+  jumpInput.addEventListener('change',() => {
+    if (jumpInput.value) pickDate(fromDay(jumpInput.value));
+  });
   notesToggle.addEventListener('change',() => {
     state.showNotes = notesToggle.checked;
     save();
