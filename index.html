@@ -1,0 +1,2439 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>日序｜行事曆</title>
+</head>
+<body style="margin:0">
+<div id="rixu-calendar" lang="zh-Hant">
+  <header class="topbar">
+    <button type="button" class="button sidebar-toggle" data-action="toggle-sidebar" aria-label="收合側欄" aria-expanded="true" aria-controls="rixu-sidebar" data-icon="panel"></button>
+    <div class="wordmark"><span class="logo" data-icon="brand"></span><strong>日序</strong></div>
+    <span class="top-divider"></span><span class="top-label">行事曆</span>
+    <div class="top-actions">
+      <details id="rixu-data-menu" class="data-menu">
+        <summary class="button" title="匯入或匯出 JSON" aria-label="行事曆資料"><span data-icon="data"></span><span>資料</span></summary>
+        <div class="data-options">
+          <button type="button" data-action="import-json"><span data-icon="upload"></span>匯入 JSON</button>
+          <button type="button" data-action="export-json"><span data-icon="download"></span>匯出 JSON</button>
+        </div>
+      </details>
+      <button type="button" class="button primary" data-action="new-event"><span data-icon="plus"></span>新增活動</button>
+    </div>
+    <input type="file" id="rixu-json-file" accept=".json,application/json" aria-label="選擇 JSON 檔案" hidden>
+  </header>
+  <div class="app-body">
+    <aside id="rixu-sidebar" class="sidebar" aria-label="行事曆與日期">
+      <section class="mini" aria-label="選擇日期">
+        <div class="mini-head">
+          <strong id="rixu-mini-title"></strong>
+          <div class="mini-nav">
+            <button type="button" class="icon-button" data-action="mini-prev" aria-label="上個月" data-icon="left"></button>
+            <button type="button" class="icon-button" data-action="mini-next" aria-label="下個月" data-icon="right"></button>
+          </div>
+        </div>
+        <div class="mini-weekdays" aria-hidden="true"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
+        <div id="rixu-mini-days" class="mini-days"></div>
+      </section>
+      <section class="calendars">
+        <div class="sidebar-heading"><h2>我的行事曆</h2><button type="button" class="icon-button add-calendar" data-action="new-calendar" aria-label="新增行事曆" title="新增行事曆" data-icon="plus"></button></div>
+        <div id="rixu-calendar-list"></div>
+      </section>
+      <div class="local-note"><span data-icon="shield"></span><span id="rixu-storage-note">資料儲存在此瀏覽器</span></div>
+    </aside>
+
+    <main class="main">
+      <section class="main-head" aria-label="行事曆瀏覽控制">
+        <div class="period">
+          <h1 id="rixu-period-title"></h1>
+          <p id="rixu-period-range"></p>
+        </div>
+        <div class="toolbar">
+          <div class="date-controls">
+            <button type="button" class="button today-button" data-action="today">今天</button>
+            <div class="arrows">
+              <button type="button" class="icon-button" data-action="prev" aria-label="上一段" data-icon="left"></button>
+              <button type="button" class="icon-button" data-action="next" aria-label="下一段" data-icon="right"></button>
+            </div>
+          </div>
+          <div class="zoom-controls" role="group" aria-label="行事曆縮放">
+            <button type="button" class="icon-button" data-action="zoom-out" aria-label="縮小" title="縮小" data-icon="minus"></button>
+            <button type="button" class="zoom-value" data-action="zoom-reset" aria-label="重設縮放" title="重設縮放">100%</button>
+            <button type="button" class="icon-button" data-action="zoom-in" aria-label="放大" title="放大" data-icon="plus"></button>
+          </div>
+          <div class="display-controls">
+            <div class="views" role="group" aria-label="檢視方式">
+              <button type="button" data-view="day">日</button>
+              <button type="button" data-view="week">週</button>
+              <button type="button" data-view="month">月</button>
+            </div>
+            <label class="notes-toggle"><input type="checkbox" id="rixu-show-notes"><span>顯示備註</span></label>
+          </div>
+        </div>
+      </section>
+      <section class="schedule" aria-label="行程">
+        <div class="schedule-scroll" id="rixu-schedule" tabindex="0" aria-label="行事曆時間表"></div>
+        <div class="schedule-foot">
+          <span class="drag-tip"><span data-icon="move"></span><span>拖曳可移動，拖曳邊緣可調整長度<span class="context-tip">・右鍵可複製</span></span></span>
+          <span id="rixu-event-count"></span>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <dialog class="modal" id="rixu-event-modal" aria-labelledby="rixu-event-title">
+    <form id="rixu-event-form" novalidate>
+      <header class="modal-head"><div class="modal-symbol" data-icon="calendar"></div><button type="button" class="icon-button close" data-action="close" aria-label="關閉" data-icon="close"></button></header>
+      <h2 id="rixu-event-title">新增活動</h2>
+      <p id="rixu-event-locked" class="event-locked-message" hidden>此活動的行事曆已鎖定。</p>
+      <fieldset id="rixu-event-fields" class="event-editor-fields" aria-label="活動資料">
+        <label class="field">活動名稱<input name="title" required maxlength="100" placeholder="輸入活動名稱"></label>
+        <div class="date-fields">
+          <fieldset>
+            <legend>開始</legend>
+            <div class="date-pair">
+              <input name="startDate" type="date" aria-label="開始日期" required>
+              <div class="time-picker" role="group" aria-label="開始時間" title="將游標移到小時或分鐘上，再捲動調整">
+                <input class="time-segment" data-time-part="hour" type="text" inputmode="numeric" maxlength="2" role="spinbutton" aria-label="開始小時" aria-valuemin="0" aria-valuemax="23">
+                <span aria-hidden="true">:</span>
+                <input class="time-segment" data-time-part="minute" type="text" inputmode="numeric" maxlength="2" role="spinbutton" aria-label="開始分鐘" aria-valuemin="0" aria-valuemax="59">
+                <input name="startTime" type="hidden">
+              </div>
+            </div>
+          </fieldset>
+          <fieldset id="rixu-end-fields">
+            <legend>結束</legend>
+            <div class="date-pair">
+              <input name="endDate" type="date" aria-label="結束日期" required>
+              <div class="time-picker" role="group" aria-label="結束時間" title="將游標移到小時或分鐘上，再捲動調整">
+                <input class="time-segment" data-time-part="hour" type="text" inputmode="numeric" maxlength="2" role="spinbutton" aria-label="結束小時" aria-valuemin="0" aria-valuemax="23">
+                <span aria-hidden="true">:</span>
+                <input class="time-segment" data-time-part="minute" type="text" inputmode="numeric" maxlength="2" role="spinbutton" aria-label="結束分鐘" aria-valuemin="0" aria-valuemax="59">
+                <input name="endTime" type="hidden">
+              </div>
+            </div>
+          </fieldset>
+        </div>
+        <label class="point-option"><input name="point" type="checkbox">僅設定開始時間</label>
+        <fieldset class="membership"><legend>行事曆</legend><div id="rixu-event-calendars" class="membership-list"></div></fieldset>
+        <label class="field">備註 <small>選填</small><textarea name="notes" rows="2" maxlength="1000" placeholder="新增備註"></textarea></label>
+      </fieldset>
+      <p class="form-error" role="alert" hidden></p>
+      <footer class="modal-foot">
+        <div class="event-edit-actions">
+          <button type="button" class="button delete-button" data-action="delete-event" hidden>刪除活動</button>
+          <button type="button" class="button touch-duplicate" data-action="duplicate-editing" hidden>複製</button>
+        </div>
+        <div class="modal-actions"><button type="button" class="button" data-action="close">取消</button><button type="submit" class="button primary">儲存活動</button></div>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog class="modal small-modal" id="rixu-calendar-modal" aria-labelledby="rixu-calendar-title">
+    <form id="rixu-calendar-form" novalidate>
+      <header class="modal-head"><div class="modal-symbol" data-icon="layers"></div><button type="button" class="icon-button close" data-action="close" aria-label="關閉" data-icon="close"></button></header>
+      <h2 id="rixu-calendar-title">新增行事曆</h2>
+      <label class="field">行事曆名稱<input name="name" required maxlength="36" placeholder="輸入行事曆名稱"></label>
+      <fieldset class="membership"><legend>顏色</legend><div id="rixu-colors" class="color-picker"></div></fieldset>
+      <p class="form-error" role="alert" hidden></p>
+      <div id="rixu-delete-warning" class="delete-warning" role="status" hidden></div>
+      <footer class="modal-foot">
+        <button type="button" class="button delete-button" data-action="delete-calendar" hidden>刪除行事曆</button>
+        <div class="modal-actions"><button type="button" class="button" data-action="close">取消</button><button type="submit" class="button primary">儲存行事曆</button></div>
+      </footer>
+    </form>
+  </dialog>
+  <dialog class="modal" id="rixu-export-modal" aria-labelledby="rixu-export-title">
+    <header class="modal-head"><div class="modal-symbol" data-icon="download"></div><button type="button" class="icon-button close" data-action="close" aria-label="關閉" data-icon="close"></button></header>
+    <h2 id="rixu-export-title">匯出 JSON</h2>
+    <textarea id="rixu-export-text" class="export-text" aria-label="行事曆 JSON" rows="10" readonly></textarea>
+    <footer class="modal-foot"><div class="modal-actions"><button type="button" class="button primary" data-action="select-json">選取全部</button></div></footer>
+  </dialog>
+  <dialog class="modal small-modal confirm-modal" id="rixu-discard-modal" aria-labelledby="rixu-discard-title" role="alertdialog">
+    <h2 id="rixu-discard-title">捨棄未儲存的變更？</h2>
+    <footer class="modal-foot"><div class="modal-actions">
+      <button type="button" class="button" data-action="keep-editing">繼續編輯</button>
+      <button type="button" class="button danger" data-action="discard-changes">捨棄並關閉</button>
+    </div></footer>
+  </dialog>
+  <div id="rixu-event-menu" class="data-options event-menu" role="menu" aria-label="活動選項" tabindex="-1" hidden>
+    <button type="button" role="menuitem" data-action="copy-event"><span data-icon="copy"></span>複製活動</button>
+    <button type="button" role="menuitem" data-action="paste-event"><span data-icon="paste"></span>貼上活動</button>
+    <button type="button" role="menuitem" data-action="duplicate-event"><span data-icon="edit"></span>建立副本並編輯</button>
+  </div>
+  <div id="rixu-event-tooltip" class="event-tooltip" aria-hidden="true" hidden>
+    <strong class="tooltip-title"></strong>
+    <div class="tooltip-time"></div>
+    <div class="tooltip-duration"><span>活動長度</span> <strong></strong></div>
+    <div class="tooltip-memberships"><span>所屬行事曆</span><div class="tooltip-calendars"></div></div>
+    <span class="tooltip-lock" hidden>行事曆已鎖定</span>
+    <p class="tooltip-note" hidden></p>
+  </div>
+  <div id="rixu-drag-feedback" class="drag-feedback" aria-hidden="true" hidden>
+    <span></span><strong></strong><span class="drag-feedback-detail" hidden></span>
+  </div>
+  <div id="rixu-toast" class="toast" role="status" hidden><span data-icon="check"></span><span id="rixu-toast-text"></span><button type="button" data-action="undo" hidden>復原</button></div>
+</div>
+
+<style>
+  #rixu-calendar {
+    --ink:#201b31; --muted:#636175; --quiet:#737083; --line:#e9e7ef; --grid:#eeecf3;
+    --surface:#fff; --canvas:#f8f7fb; --soft:#f3f0fc; --purple:#6943cf; --purple-deep:#5933ba;
+    --today-bg:#fcfaff; --calendar-zoom:1; --hour:calc(56px * var(--calendar-zoom)); --rail:248px;
+    color:var(--ink); background:var(--canvas);
+    font:14px/1.5 Inter, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", "Noto Sans CJK TC", system-ui, sans-serif;
+    min-width:0; color-scheme:light;
+  }
+  #rixu-calendar *, #rixu-calendar *::after, #rixu-calendar *::before { box-sizing:border-box }
+  #rixu-calendar h1, #rixu-calendar h2, #rixu-calendar p { margin:0 }
+  #rixu-calendar [hidden] { display:none!important }
+  #rixu-calendar button, #rixu-calendar input, #rixu-calendar textarea { font:inherit; color:inherit }
+  #rixu-calendar button { cursor:pointer }
+  #rixu-calendar :focus-visible { outline:2px solid var(--purple); outline-offset:3px }
+  #rixu-calendar svg { display:block; width:18px; height:18px; flex:none }
+  #rixu-calendar [data-icon] { display:inline-grid; place-items:center; flex:none }
+  #rixu-calendar .topbar {
+    height:70px; display:flex; align-items:center; gap:16px; padding:0 28px;
+    background:var(--surface); border-bottom:1px solid var(--line);
+  }
+  #rixu-calendar .wordmark { display:flex; gap:10px; align-items:center; font-size:21px; letter-spacing:.06em }
+  #rixu-calendar .logo {
+    width:36px; height:36px; border-radius:11px; color:white;
+    background:linear-gradient(145deg,#8b69e0,#6540ca 78%);
+    box-shadow:0 2px 4px #5e3abc28,inset 0 1px 0 #ffffff42;
+  }
+  #rixu-calendar .logo svg { width:23px; height:23px }
+  #rixu-calendar .top-divider { width:1px; height:18px; background:var(--line) }
+  #rixu-calendar .top-label { color:var(--muted); font-size:13px }
+  #rixu-calendar .top-actions { margin-left:auto; display:flex; gap:8px }
+  #rixu-calendar .button, #rixu-calendar .icon-button {
+    display:inline-flex; align-items:center; justify-content:center; gap:7px; white-space:nowrap;
+    border:1px solid var(--line); border-radius:8px; background:var(--surface); font-weight:600;
+  }
+  #rixu-calendar .button { min-height:37px; padding:0 13px; font-size:13px }
+  #rixu-calendar .button:hover, #rixu-calendar .icon-button:hover { background:var(--soft) }
+  #rixu-calendar .primary { color:white; background:var(--purple); border-color:var(--purple); box-shadow:0 2px 4px #5432a523 }
+  #rixu-calendar .primary:hover { background:var(--purple-deep); border-color:var(--purple-deep) }
+  #rixu-calendar .topbar .primary { min-height:39px; padding:0 15px }
+  #rixu-calendar .sidebar-toggle { width:36px; padding:0; color:var(--muted) }
+  #rixu-calendar .sidebar-toggle[aria-expanded="true"] { color:var(--purple-deep); background:var(--soft) }
+  #rixu-calendar .data-menu { position:relative }
+  #rixu-calendar .data-menu summary { list-style:none; cursor:pointer; min-height:39px }
+  #rixu-calendar .data-menu summary::-webkit-details-marker { display:none }
+  #rixu-calendar .data-menu[open] summary { background:var(--soft) }
+  #rixu-calendar .data-options {
+    position:absolute; z-index:8; right:0; top:calc(100% + 6px); min-width:148px; padding:5px;
+    border:1px solid var(--line); border-radius:9px; background:white; box-shadow:0 5px 20px #25153d20;
+  }
+  #rixu-calendar .data-options button {
+    display:flex; align-items:center; gap:7px; width:100%; padding:7px 8px; border:0; border-radius:5px;
+    text-align:left; white-space:nowrap; background:transparent; font-size:13px;
+  }
+  #rixu-calendar .data-options button:hover { background:var(--soft) }
+  #rixu-calendar .data-options button:disabled { opacity:.45; background:transparent; cursor:default }
+  #rixu-calendar .event-menu { position:fixed; top:0; right:auto; left:0; z-index:9 }
+  #rixu-calendar .icon-button { width:30px; height:30px; padding:0; color:var(--muted); border-color:transparent; background:transparent; box-shadow:none }
+  #rixu-calendar .icon-button svg { width:16px; height:16px }
+  #rixu-calendar .app-body { display:grid; grid-template-columns:var(--rail) minmax(0,1fr); min-height:calc(100dvh - 70px) }
+  #rixu-calendar.sidebar-collapsed .app-body { grid-template-columns:minmax(0,1fr) }
+  #rixu-calendar .sidebar {
+    display:flex; flex-direction:column; min-width:0; padding:26px 20px 19px;
+    background:var(--surface); border-right:1px solid var(--line);
+  }
+  #rixu-calendar .mini { border:1px solid var(--line); border-radius:12px; padding:12px 9px 10px; background:var(--surface) }
+  #rixu-calendar .mini-head, #rixu-calendar .sidebar-heading { display:flex; justify-content:space-between; align-items:center }
+  #rixu-calendar .mini-head { padding:0 2px 6px 5px; font-size:13px }
+  #rixu-calendar .mini-nav { display:flex; gap:0 }
+  #rixu-calendar .mini-nav .icon-button { width:25px; height:27px }
+  #rixu-calendar .mini-weekdays, #rixu-calendar .mini-days { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); text-align:center; align-items:center }
+  #rixu-calendar .mini-weekdays { color:var(--quiet); font-size:10px; padding:5px 0 }
+  #rixu-calendar .mini-day {
+    display:grid; place-items:center; border:0; border-radius:6px; background:transparent;
+    width:100%; height:26px; padding:0; font-size:11px; font-variant-numeric:tabular-nums;
+  }
+  #rixu-calendar .mini-day.outside { color:#827e90 }
+  #rixu-calendar .mini-day.in-range { background:#f2eefb; color:#5635a1; border-radius:0 }
+  #rixu-calendar .mini-day.in-range:nth-child(7n + 1) { border-radius:6px 0 0 6px }
+  #rixu-calendar .mini-day.in-range:nth-child(7n) { border-radius:0 6px 6px 0 }
+  #rixu-calendar .mini-day:hover { background:#e9e1f9 }
+  #rixu-calendar .mini-day.is-today { box-shadow:inset 0 0 0 1px #abb0cc; font-weight:700; border-radius:6px }
+  #rixu-calendar .mini-day.is-active {
+    background:var(--purple); color:white; border-radius:6px; font-weight:700;
+  }
+  #rixu-calendar .calendars { margin-top:24px; padding-top:18px; border-top:1px solid var(--line) }
+  #rixu-calendar .sidebar-heading { padding-left:3px; margin-bottom:8px }
+  #rixu-calendar .sidebar-heading h2 { font-size:13px; font-weight:700 }
+  #rixu-calendar .add-calendar { background:#f2eefb; color:var(--purple-deep); width:27px; height:27px }
+  #rixu-calendar .add-calendar:hover { background:#e9e1f9 }
+  #rixu-calendar .calendar-row { position:relative; display:flex; align-items:center; gap:1px; border-radius:8px; min-height:37px }
+  #rixu-calendar .calendar-row:hover { background:#f8f6fc }
+  #rixu-calendar .calendar-row.event-membership {
+    background:var(--event-tint); box-shadow:inset 3px 0 var(--swatch); color:var(--event-ink);
+  }
+  #rixu-calendar .calendar-row.event-membership .calendar-check { font-weight:700 }
+  #rixu-calendar .calendar-check { display:flex; align-items:center; gap:9px; flex:1; min-width:0; padding:7px; cursor:pointer; font-size:13px }
+  #rixu-calendar .calendar-check span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0 }
+  #rixu-calendar .calendar-row .calendar-check { gap:7px; padding-inline:0 }
+  #rixu-calendar .calendar-grip { width:20px; height:29px; color:var(--quiet); cursor:grab; touch-action:none }
+  #rixu-calendar .calendar-grip svg { width:15px; height:15px }
+  #rixu-calendar .calendar-ordering .calendar-grip { cursor:grabbing }
+  #rixu-calendar .calendar-row.order-source { opacity:.42 }
+  #rixu-calendar .calendar-row.order-before::after, #rixu-calendar .calendar-row.order-after::after {
+    content:""; position:absolute; z-index:1; inset-inline:3px; height:2px; border-radius:2px; background:var(--purple); pointer-events:none;
+  }
+  #rixu-calendar .calendar-row.order-before::after { top:0 }
+  #rixu-calendar .calendar-row.order-after::after { bottom:0 }
+  #rixu-calendar .calendar-check input {
+    appearance:none; display:grid; place-content:center; width:15px; height:15px; border:1px solid var(--swatch);
+    border-radius:4px; margin:0; background:white; flex:none; cursor:pointer;
+  }
+  #rixu-calendar .calendar-check input:checked { background:var(--swatch) }
+  #rixu-calendar .calendar-check input:checked::after {
+    content:""; width:7px; height:4px; border:solid white; border-width:0 0 1.6px 1.6px;
+    transform:translateY(-1px) rotate(-45deg);
+  }
+  #rixu-calendar .calendar-edit { width:22px; height:27px; opacity:.65 }
+  #rixu-calendar .calendar-row:hover .calendar-edit, #rixu-calendar .calendar-row:focus-within .calendar-edit { opacity:1 }
+  #rixu-calendar .calendar-row .calendar-edit:disabled { opacity:.3; background:transparent; cursor:default }
+  #rixu-calendar .calendar-lock { width:22px; height:27px; opacity:.7 }
+  #rixu-calendar .calendar-lock[aria-pressed="true"] { opacity:1; background:var(--soft); color:var(--purple-deep) }
+  #rixu-calendar .calendar-lock svg, #rixu-calendar .calendar-edit svg { width:13px; height:13px }
+  #rixu-calendar .no-calendars { font-size:12px; color:var(--muted); padding:5px 3px }
+  #rixu-calendar .local-note {
+    display:flex; align-items:center; gap:8px; color:var(--muted); padding:15px 2px 0; margin-top:auto; font-size:11px;
+  }
+  #rixu-calendar .local-note svg { width:15px; height:15px; color:#746392 }
+  #rixu-calendar .main { min-width:0; padding:25px 28px 20px }
+  #rixu-calendar .main-head { display:flex; flex-wrap:wrap; gap:12px 18px; align-items:flex-end; justify-content:space-between; margin-bottom:21px }
+  #rixu-calendar h1 { margin-top:3px; font-size:clamp(25px,3.25vw,38px); font-weight:750; line-height:1.3; letter-spacing:-.045em }
+  #rixu-calendar #rixu-period-range { margin-top:4px; min-height:20px; font-size:13px; color:var(--muted); font-variant-numeric:tabular-nums }
+  #rixu-calendar .toolbar, #rixu-calendar .date-controls, #rixu-calendar .arrows, #rixu-calendar .zoom-controls,
+  #rixu-calendar .display-controls, #rixu-calendar .views { display:flex; align-items:center }
+  #rixu-calendar .toolbar { gap:10px; padding-bottom:2px; flex-wrap:wrap; min-width:0 }
+  #rixu-calendar .date-controls { gap:8px }
+  #rixu-calendar .arrows { background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:2px }
+  #rixu-calendar .arrows .icon-button { width:30px; height:31px; border-radius:6px }
+  #rixu-calendar .zoom-controls { background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:2px }
+  #rixu-calendar .zoom-controls button { height:31px; border-radius:6px }
+  #rixu-calendar .zoom-controls .icon-button { width:29px }
+  #rixu-calendar .zoom-controls .icon-button:disabled { opacity:.38; background:transparent; cursor:default }
+  #rixu-calendar .zoom-value {
+    min-width:43px; border:0; padding:0 2px; background:transparent; color:var(--muted);
+    font-size:12px; font-weight:650; font-variant-numeric:tabular-nums;
+  }
+  #rixu-calendar .zoom-value:hover { background:var(--soft) }
+  #rixu-calendar .views { gap:2px; padding:3px; border-radius:9px; background:#efedf5 }
+  #rixu-calendar .views button { border:0; background:transparent; width:33px; height:31px; border-radius:6px; padding:0; font-weight:600; color:var(--muted); font-size:13px }
+  #rixu-calendar .views button:hover { background:#e8e2f5 }
+  #rixu-calendar .views button[aria-pressed="true"] { color:var(--purple-deep); background:white; box-shadow:0 1px 3px #30214e1a }
+  #rixu-calendar .display-controls { gap:8px }
+  #rixu-calendar .notes-toggle {
+    display:flex; align-items:center; gap:5px; min-height:37px; padding:0 8px; border:1px solid var(--line);
+    border-radius:8px; white-space:nowrap; background:var(--surface); color:var(--muted); font-size:12px; cursor:pointer;
+  }
+  #rixu-calendar .notes-toggle:hover { background:var(--soft) }
+  #rixu-calendar .notes-toggle input { width:14px; height:14px; margin:0; accent-color:var(--purple); cursor:pointer }
+  #rixu-calendar .schedule {
+    overflow:hidden; background:var(--surface); border:1px solid #e6e3ee; border-radius:14px;
+    box-shadow:0 2px 8px #2c1b4b06;
+  }
+  #rixu-calendar .schedule-scroll { height:clamp(460px,calc(100dvh - 253px),970px); overflow:auto; overscroll-behavior:contain; scrollbar-color:#d7d1e3 transparent; scrollbar-width:thin }
+  #rixu-calendar .multi-day-grid, #rixu-calendar .month-grid {
+    width:calc(100% * max(1,var(--calendar-zoom)));
+    min-width:calc(485px * var(--calendar-zoom));
+  }
+  #rixu-calendar .timeline-head, #rixu-calendar .timeline-body {
+    display:grid; grid-template-columns:clamp(45px,calc(48px * var(--calendar-zoom)),90px) repeat(var(--days),minmax(0,1fr));
+  }
+  #rixu-calendar .timeline-head {
+    position:sticky; top:0; z-index:5; min-height:calc(64px * var(--calendar-zoom)); background:var(--surface); border-bottom:1px solid var(--line);
+  }
+  #rixu-calendar .zone {
+    position:sticky; left:0; z-index:1; background:var(--surface);
+    display:grid; place-items:end center; padding-bottom:9px; color:var(--quiet); font-size:calc(9px * var(--calendar-zoom));
+    letter-spacing:.01em; font-variant-numeric:tabular-nums; white-space:nowrap;
+  }
+  #rixu-calendar .day-heading {
+    display:flex; align-items:center; justify-content:center; gap:8px; width:100%;
+    border:0; border-left:1px solid var(--grid); padding:5px 2px; background:var(--surface);
+  }
+  #rixu-calendar .day-heading span:first-child { color:var(--muted); font-size:calc(11px * var(--calendar-zoom)); white-space:nowrap }
+  #rixu-calendar .day-heading:hover { background:var(--soft) }
+  #rixu-calendar .day-heading .day-number {
+    display:grid; place-items:center; width:calc(32px * var(--calendar-zoom)); height:calc(32px * var(--calendar-zoom)); border-radius:9px;
+    font-size:calc(21px * var(--calendar-zoom)); line-height:1; font-weight:680; letter-spacing:-.055em; font-variant-numeric:tabular-nums;
+  }
+  #rixu-calendar .day-heading.is-today { background:#f5f0ff }
+  #rixu-calendar .day-heading.is-today span:first-child { color:var(--purple-deep); font-weight:650 }
+  #rixu-calendar .day-heading.is-today .day-number { background:var(--purple); color:white }
+  #rixu-calendar .gutter, #rixu-calendar .time-column { position:relative; height:calc(24 * var(--hour)); min-width:0 }
+  #rixu-calendar .gutter { position:sticky; left:0; z-index:4; background:var(--surface) }
+  #rixu-calendar .gutter span {
+    position:absolute; right:9px; padding:0 2px; transform:translateY(-50%); background:white;
+    color:var(--quiet); font-size:calc(10px * var(--calendar-zoom)); line-height:calc(14px * var(--calendar-zoom)); font-variant-numeric:tabular-nums;
+  }
+  #rixu-calendar .gutter span:first-child { transform:none; top:2px!important }
+  #rixu-calendar .time-column {
+    border-left:1px solid var(--grid); cursor:crosshair; background:
+      repeating-linear-gradient(to bottom,transparent 0, transparent calc(var(--hour) - 1px),var(--grid) calc(var(--hour) - 1px),var(--grid) var(--hour));
+  }
+  #rixu-calendar .time-column.is-today { background-color:var(--today-bg) }
+  #rixu-calendar .event {
+    color:var(--event-ink); background:var(--event-tint); border:0; border-inline-start:3px solid var(--swatch);
+    border-radius:6px; text-align:start; min-width:0; overflow:hidden; cursor:grab; padding:5px 7px;
+    touch-action:none; user-select:none; display:flex; flex-direction:column; justify-content:flex-start; align-items:stretch;
+  }
+  #rixu-calendar .event:hover { background:color-mix(in srgb,var(--event-tint),var(--swatch) 9%); z-index:2 }
+  #rixu-calendar .event:focus-visible { outline-offset:0; z-index:3 }
+  #rixu-calendar .time-column .event { position:absolute }
+  #rixu-calendar .event strong { display:block; font-size:max(9px,calc(12px * var(--calendar-zoom))); font-weight:700; line-height:calc(17px * var(--calendar-zoom)); white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+  #rixu-calendar .event-time { display:block; font-size:max(9px,calc(10px * var(--calendar-zoom))); line-height:calc(15px * var(--calendar-zoom)); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-variant-numeric:tabular-nums }
+  #rixu-calendar .event.compact { padding-block:1px; justify-content:center }
+  #rixu-calendar .event.compact .event-time { display:none }
+  #rixu-calendar .event.short { padding-block:0 }
+  #rixu-calendar .event.short strong { font-size:max(8px,calc(10px * var(--calendar-zoom))); line-height:calc(10px * var(--calendar-zoom)) }
+  #rixu-calendar .event.roomy { padding-block:4px }
+  #rixu-calendar .event.roomy strong { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; white-space:normal; line-height:calc(15px * var(--calendar-zoom)) }
+  #rixu-calendar .event.note-stacked { padding-block:calc(3px * var(--calendar-zoom)) }
+  #rixu-calendar .event.note-stacked strong { display:block; white-space:nowrap }
+  #rixu-calendar .event-heading { display:flex; align-items:baseline; gap:5px; min-width:0; overflow:hidden }
+  #rixu-calendar .event-heading strong { max-width:62%; flex:none }
+  #rixu-calendar .event-note {
+    display:flex; align-items:center; min-width:0; overflow:hidden; gap:3px; opacity:.85;
+    font-size:max(8px,calc(10px * var(--calendar-zoom))); line-height:calc(13px * var(--calendar-zoom));
+  }
+  #rixu-calendar .event-note svg { width:calc(11px * var(--calendar-zoom)); height:calc(11px * var(--calendar-zoom)) }
+  #rixu-calendar .event-note-text { min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+  #rixu-calendar .event.short .event-note { font-size:max(8px,calc(9px * var(--calendar-zoom))); line-height:calc(10px * var(--calendar-zoom)) }
+  #rixu-calendar .event.short .event-note svg { width:calc(9px * var(--calendar-zoom)); height:calc(9px * var(--calendar-zoom)) }
+  #rixu-calendar .event.point .event-time { display:inline; padding-right:4px; font-weight:500 }
+  #rixu-calendar .event.is-locked { cursor:pointer; padding-inline-end:calc(14px * var(--calendar-zoom)) }
+  #rixu-calendar .event-lock { position:absolute; top:2px; right:3px; opacity:.7 }
+  #rixu-calendar .event-lock svg { width:calc(10px * var(--calendar-zoom)); height:calc(10px * var(--calendar-zoom)) }
+  #rixu-calendar .event.short .event-lock { top:0 }
+  #rixu-calendar .event.short .event-lock svg { width:calc(8px * var(--calendar-zoom)); height:calc(8px * var(--calendar-zoom)) }
+  #rixu-calendar .event-tooltip {
+    position:fixed; z-index:7; top:0; left:0; pointer-events:none; width:max-content;
+    max-width:min(calc(330px * var(--calendar-zoom)),calc(100vw - 16px));
+    max-height:calc(100dvh - 16px); overflow:hidden; padding:calc(10px * var(--calendar-zoom)) calc(12px * var(--calendar-zoom));
+    border:1px solid var(--line); border-radius:calc(9px * var(--calendar-zoom));
+    background:var(--surface); color:var(--ink); box-shadow:0 4px 18px #25153d27;
+    font-size:calc(11px * var(--calendar-zoom));
+  }
+  #rixu-calendar .tooltip-title { display:block; font-size:calc(13px * var(--calendar-zoom)); overflow-wrap:anywhere }
+  #rixu-calendar .tooltip-time { color:var(--muted); font-variant-numeric:tabular-nums }
+  #rixu-calendar .tooltip-duration { margin-top:calc(3px * var(--calendar-zoom)); color:var(--muted) }
+  #rixu-calendar .tooltip-duration strong { margin-inline-start:calc(3px * var(--calendar-zoom)); color:var(--ink); font-weight:650 }
+  #rixu-calendar .tooltip-memberships { display:grid; gap:calc(4px * var(--calendar-zoom)); margin-top:calc(8px * var(--calendar-zoom)); color:var(--muted) }
+  #rixu-calendar .tooltip-calendars { display:flex; flex-wrap:wrap; gap:calc(4px * var(--calendar-zoom)) }
+  #rixu-calendar .tooltip-calendar {
+    display:flex; align-items:center; gap:calc(5px * var(--calendar-zoom)); max-width:100%;
+    padding:calc(2px * var(--calendar-zoom)) calc(6px * var(--calendar-zoom)); border-radius:calc(5px * var(--calendar-zoom));
+    color:var(--event-ink); background:var(--event-tint); font-weight:600; line-height:1.5;
+    overflow-wrap:anywhere;
+  }
+  #rixu-calendar .tooltip-calendar::before {
+    content:""; flex:none; width:calc(7px * var(--calendar-zoom)); height:calc(7px * var(--calendar-zoom));
+    border-radius:50%; background:var(--swatch);
+  }
+  #rixu-calendar .tooltip-note {
+    display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:4; overflow:hidden;
+    border-top:1px solid var(--line); padding-top:calc(6px * var(--calendar-zoom)); margin-top:calc(6px * var(--calendar-zoom));
+    white-space:pre-line; color:var(--muted); overflow-wrap:anywhere;
+  }
+  #rixu-calendar .tooltip-lock { display:block; margin-top:calc(5px * var(--calendar-zoom)); color:var(--muted) }
+  #rixu-calendar .resize-handle {
+    position:absolute; right:1px; bottom:0; z-index:1; width:min(100%,32px); height:min(100%,12px);
+    display:grid; justify-items:center; align-items:end; padding-bottom:2px; cursor:ns-resize;
+  }
+  #rixu-calendar .resize-handle::after { content:""; width:15px; height:2px; border-radius:2px; background:currentColor; opacity:0 }
+  #rixu-calendar .event:hover .resize-handle::after, #rixu-calendar .event:focus-visible .resize-handle::after { opacity:.55 }
+  #rixu-calendar .event .resize-handle:hover::after { opacity:1 }
+  #rixu-calendar .now-line { position:absolute; left:0; right:0; height:1px; background:#8653dc; z-index:3; pointer-events:none }
+  #rixu-calendar .now-line::before { content:""; position:absolute; top:-3px; left:-3px; width:7px; height:7px; border-radius:50%; background:#8653dc }
+  #rixu-calendar .schedule-foot {
+    border-top:1px solid var(--line); min-height:39px; display:flex; align-items:center; justify-content:space-between;
+    gap:8px; padding:6px 14px; color:var(--muted); font-size:11px;
+  }
+  #rixu-calendar .drag-tip { display:flex; gap:6px; align-items:center }
+  #rixu-calendar .drag-tip svg { width:13px; height:13px; color:#766692 }
+  #rixu-calendar .month-weekdays, #rixu-calendar .month-days { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)) }
+  #rixu-calendar .month-weekdays { position:sticky; top:0; z-index:5; background:white; border-bottom:1px solid var(--line) }
+  #rixu-calendar .month-weekdays span { padding:calc(12px * var(--calendar-zoom)) 2px; text-align:center; color:var(--muted); font-size:calc(12px * var(--calendar-zoom)) }
+  #rixu-calendar .month-cell { min-height:calc(99px * var(--calendar-zoom)); border-right:1px solid var(--grid); border-bottom:1px solid var(--grid); padding:5px; min-width:0; cursor:crosshair }
+  #rixu-calendar .month-cell:nth-child(7n) { border-right:0 }
+  #rixu-calendar .month-cell.outside { background:#faf9fc }
+  #rixu-calendar .month-cell.is-today { background:var(--today-bg) }
+  #rixu-calendar .month-number { border:0; background:transparent; min-width:calc(26px * var(--calendar-zoom)); height:calc(26px * var(--calendar-zoom)); border-radius:7px; font-size:calc(12px * var(--calendar-zoom)); padding:0 4px }
+  #rixu-calendar .month-number:hover { background:var(--soft) }
+  #rixu-calendar .month-cell.is-today .month-number { color:white; background:var(--purple) }
+  #rixu-calendar .month-cell.outside .month-number { color:var(--quiet) }
+  #rixu-calendar .month-cell .event { position:relative; width:100%; margin-top:3px; display:block; padding:2px 4px }
+  #rixu-calendar .month-cell .event.is-locked { padding-inline-end:calc(14px * var(--calendar-zoom)) }
+  #rixu-calendar .month-cell .resize-handle { width:min(100%,14px); height:100%; padding:0; align-items:center; cursor:ew-resize }
+  #rixu-calendar .month-cell .resize-handle::after { width:2px; height:10px }
+  #rixu-calendar .month-cell .event strong { font-size:max(9px,calc(11px * var(--calendar-zoom))); line-height:calc(17px * var(--calendar-zoom)) }
+  #rixu-calendar .month-cell .event-time { display:inline; padding-right:4px; color:var(--event-ink); opacity:.83 }
+  #rixu-calendar .dragging .event { cursor:grabbing }
+  #rixu-calendar .event.drag-source { opacity:.35 }
+  #rixu-calendar .ghost { pointer-events:none; z-index:4; opacity:.88; outline:1px dashed var(--swatch); outline-offset:-1px }
+  #rixu-calendar .drag-feedback {
+    position:fixed; top:0; left:0; z-index:8; display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center;
+    gap:calc(2px * var(--calendar-zoom)) calc(6px * var(--calendar-zoom));
+    width:max-content; max-width:calc(100vw - 16px); pointer-events:none;
+    border-radius:calc(7px * var(--calendar-zoom)); padding:calc(5px * var(--calendar-zoom)) calc(8px * var(--calendar-zoom));
+    color:white; background:#2e2440; box-shadow:0 2px 8px #21173640; font-size:calc(12px * var(--calendar-zoom));
+    font-variant-numeric:tabular-nums;
+  }
+  #rixu-calendar .drag-feedback span { color:#e5d8ff }
+  #rixu-calendar .drag-feedback-detail { grid-column:1/-1; font-size:.9em }
+  #rixu-calendar .event.snap-target { outline:2px solid var(--purple); outline-offset:-2px }
+  #rixu-calendar .month-cell.drop-target { background:#f1eafb; box-shadow:inset 0 0 0 2px #a783e2 }
+  #rixu-calendar .modal {
+    width:min(500px,calc(100% - 26px)); max-height:calc(100% - 26px); padding:22px 24px; border:1px solid var(--line);
+    border-radius:16px; background:var(--surface); color:var(--ink); box-shadow:0 14px 56px #1e13344a;
+  }
+  #rixu-calendar .small-modal { width:min(410px,calc(100% - 26px)) }
+  #rixu-calendar .modal::backdrop { background:#21183469 }
+  #rixu-calendar .confirm-modal::backdrop { background:#21183440 }
+  #rixu-calendar .button.danger { color:white; background:#a5233f; border-color:#a5233f }
+  #rixu-calendar .button.danger:hover { background:#881d35; border-color:#881d35 }
+  #rixu-calendar .modal-head { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:8px }
+  #rixu-calendar .modal-symbol { width:36px; height:36px; border-radius:9px; background:var(--soft); color:var(--purple-deep) }
+  #rixu-calendar .modal h2 { font-size:23px; margin-bottom:15px; line-height:1.25 }
+  #rixu-calendar .field, #rixu-calendar .modal fieldset { display:block; margin:0 0 12px; min-width:0; border:0; padding:0; font-size:13px; font-weight:650 }
+  #rixu-calendar .modal .event-editor-fields { margin:0 }
+  #rixu-calendar .modal .event-locked-message {
+    margin:-6px 0 12px; padding:7px 9px; border-radius:7px;
+    background:var(--soft); color:var(--purple-deep); font-size:12px;
+  }
+  #rixu-calendar .field small, #rixu-calendar .modal legend small { color:var(--muted); font-size:11px; font-weight:400; margin-left:4px }
+  #rixu-calendar .modal legend { padding:0; margin-bottom:5px }
+  #rixu-calendar .field input, #rixu-calendar .field textarea, #rixu-calendar .date-pair input {
+    display:block; border:1px solid #ded9e8; border-radius:7px; background:white; width:100%; min-width:0;
+    font-size:13px; font-weight:400; padding:7px 9px; min-height:36px;
+  }
+  #rixu-calendar .field input, #rixu-calendar .field textarea { margin-top:5px }
+  #rixu-calendar textarea { resize:vertical }
+  #rixu-calendar .export-text {
+    display:block; width:100%; padding:9px; border:1px solid var(--line); border-radius:7px;
+    background:var(--canvas); font:12px/1.5 system-ui, sans-serif;
+  }
+  #rixu-calendar .date-pair { display:grid; grid-template-columns:minmax(0,1fr) minmax(105px,.7fr); gap:8px }
+  #rixu-calendar .time-picker {
+    display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); gap:2px; align-items:center;
+    padding:3px 5px; border:1px solid #ded9e8; border-radius:7px; background:var(--surface);
+    color:var(--quiet); font-variant-numeric:tabular-nums;
+  }
+  #rixu-calendar .time-picker .time-segment {
+    min-height:27px; padding:2px 0; text-align:center; border:0; border-radius:4px; color:var(--ink);
+  }
+  #rixu-calendar .time-picker .time-segment:hover, #rixu-calendar .time-picker .time-segment:focus-visible {
+    background:var(--soft); color:var(--purple-deep);
+  }
+  #rixu-calendar .time-picker .time-segment:focus-visible { outline-offset:0 }
+  #rixu-calendar .time-picker .time-segment[aria-invalid="true"] { color:#a5233f; background:#fff1f4 }
+  #rixu-calendar .point-option { display:flex; align-items:center; gap:7px; margin:0 0 12px; font-size:12px; color:var(--muted); cursor:pointer }
+  #rixu-calendar .point-option input { margin:0; accent-color:var(--purple) }
+  #rixu-calendar .membership-list { display:flex; flex-wrap:wrap; gap:6px }
+  #rixu-calendar .membership-list .calendar-check { flex:0 1 auto; border:1px solid var(--line); border-radius:7px; padding:5px 8px; max-width:100%; font-weight:500 }
+  #rixu-calendar .membership-list .calendar-check:has(:checked) { background:var(--event-tint); border-color:color-mix(in srgb,var(--swatch),white 72%) }
+  #rixu-calendar .membership-list .calendar-check:has(:disabled) { opacity:.6; cursor:default }
+  #rixu-calendar .membership-list input[type=radio] { border-radius:50% }
+  #rixu-calendar .membership-list input[type=radio]:checked::after {
+    width:5px; height:5px; border:0; border-radius:50%; background:white; transform:none;
+  }
+  #rixu-calendar .color-picker { display:flex; flex-wrap:wrap; gap:10px; padding:4px 0 }
+  #rixu-calendar .color-picker input {
+    appearance:none; width:24px; height:24px; border-radius:50%; background:var(--swatch); margin:0; cursor:pointer;
+    border:2px solid white; outline:1px solid transparent;
+  }
+  #rixu-calendar .color-picker input:checked { outline:2px solid var(--swatch); outline-offset:1px }
+  #rixu-calendar .color-picker input:focus-visible { outline:2px dashed var(--ink); outline-offset:2px }
+  #rixu-calendar .form-error { color:#b52e48; font-size:12px; margin:5px 0 8px }
+  #rixu-calendar .modal-foot { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:16px }
+  #rixu-calendar .event-edit-actions { display:flex; gap:4px }
+  #rixu-calendar .touch-duplicate { display:none }
+  #rixu-calendar .modal-actions { display:flex; gap:7px; margin-left:auto }
+  #rixu-calendar .delete-button { color:#a5233f; border-color:transparent; padding-inline:6px }
+  #rixu-calendar .delete-button:hover { background:#fff1f4 }
+  #rixu-calendar .delete-warning { background:#fff1f4; color:#872039; border:1px solid #f2d3dc; padding:8px; border-radius:7px; font-size:12px }
+  #rixu-calendar .toast {
+    position:fixed; z-index:10; bottom:18px; left:50%; transform:translateX(-50%); max-width:calc(100% - 24px);
+    color:white; background:#2e2440; border-radius:9px; padding:9px 13px; display:flex; align-items:center; gap:8px;
+    box-shadow:0 4px 18px #21173640; font-size:13px;
+  }
+  #rixu-calendar .toast svg { width:14px; height:14px }
+  #rixu-calendar .toast button { background:transparent; border:0; color:#e5d8ff; font-weight:650; white-space:nowrap; padding:3px 4px }
+  #rixu-calendar[data-inline] .app-body { min-height:0 }
+  #rixu-calendar[data-inline] .schedule-scroll { height:550px }
+  @media (max-width:1150px) {
+    #rixu-calendar { --rail:218px }
+    #rixu-calendar .sidebar { padding-inline:14px }
+    #rixu-calendar .main { padding-inline:22px }
+  }
+  @media (max-width:900px) {
+    #rixu-calendar { --rail:185px }
+    #rixu-calendar .sidebar { padding-inline:10px }
+    #rixu-calendar .main { padding-inline:14px }
+    #rixu-calendar .day-heading { gap:4px }
+    #rixu-calendar .day-heading .day-number { font-size:calc(18px * var(--calendar-zoom)); width:calc(28px * var(--calendar-zoom)); height:calc(28px * var(--calendar-zoom)) }
+  }
+  @media (max-width:700px) {
+    #rixu-calendar .topbar { height:60px; padding:0 13px; gap:8px }
+    #rixu-calendar .top-divider, #rixu-calendar .top-label { display:none }
+    #rixu-calendar .topbar .primary { padding-inline:9px }
+    #rixu-calendar .data-menu summary { padding-inline:9px }
+    #rixu-calendar .app-body { display:block; min-height:calc(100dvh - 60px) }
+    #rixu-calendar .sidebar { padding:12px 13px; border-right:0; border-bottom:1px solid var(--line) }
+    #rixu-calendar .mini { max-width:260px }
+    #rixu-calendar .calendars { margin-top:12px; padding-top:10px }
+    #rixu-calendar .local-note { margin-top:6px; padding-top:6px }
+    #rixu-calendar .main { padding:16px 12px 12px }
+    #rixu-calendar .main-head { align-items:flex-start; flex-direction:column; gap:10px; margin-bottom:12px }
+    #rixu-calendar .toolbar { width:100%; justify-content:space-between; gap:6px; padding:0 }
+    #rixu-calendar .schedule-scroll { height:max(350px,calc(100dvh - 239px)) }
+    #rixu-calendar[data-inline] .schedule-scroll { height:450px }
+  }
+  @media (pointer:coarse) {
+    #rixu-calendar .calendar-edit, #rixu-calendar .calendar-lock { opacity:1; width:30px; height:36px }
+    #rixu-calendar .calendar-grip { width:34px; height:36px }
+    #rixu-calendar .field input, #rixu-calendar .field textarea, #rixu-calendar .date-pair input { font-size:16px }
+  }
+  @media (any-pointer:coarse) {
+    #rixu-calendar .touch-duplicate { display:inline-flex }
+    #rixu-calendar .context-tip { display:none }
+    #rixu-calendar .resize-handle::after { opacity:.5 }
+  }
+  @media (max-width:365px) {
+    #rixu-calendar .data-menu summary span:nth-child(2) { display:none }
+  }
+  @media (max-width:500px) {
+    #rixu-calendar .display-controls { width:100%; justify-content:space-between }
+  }
+</style>
+
+<script>
+(() => {
+  'use strict';
+  const root = document.getElementById('rixu-calendar');
+  const find = selector => root.querySelector(selector);
+  const schedule = find('#rixu-schedule');
+  const calendarList = find('#rixu-calendar-list');
+  const eventModal = find('#rixu-event-modal');
+  const calendarModal = find('#rixu-calendar-modal');
+  const exportModal = find('#rixu-export-modal');
+  const discardModal = find('#rixu-discard-modal');
+  const eventForm = find('#rixu-event-form');
+  const timePickers = [...eventForm.querySelectorAll('.time-picker')].map(group => ({
+    value:group.querySelector('input[type=hidden]'),
+    hour:group.querySelector('[data-time-part="hour"]'),
+    minute:group.querySelector('[data-time-part="minute"]'),
+    lastValid:'00:00',
+  }));
+  const [startPicker,endPicker] = timePickers;
+  const calendarForm = find('#rixu-calendar-form');
+  const formSnapshots = new WeakMap();
+  const dataMenu = find('#rixu-data-menu');
+  const eventMenu = find('#rixu-event-menu');
+  const eventTooltip = find('#rixu-event-tooltip');
+  const dragFeedback = find('#rixu-drag-feedback');
+  const dragFeedbackLabel = dragFeedback.querySelector('span');
+  const dragFeedbackValue = dragFeedback.querySelector('strong');
+  const dragFeedbackDetail = dragFeedback.querySelector('.drag-feedback-detail');
+  const fileInput = find('#rixu-json-file');
+  const notesToggle = find('#rixu-show-notes');
+  const sidebarMedia = matchMedia('(max-width: 700px)');
+  const zoomLevels = [.75,1,1.25,1.5,1.75,2];
+  const storageKey = 'rixu.calendar.v1';
+  const weekdays = ['週一','週二','週三','週四','週五','週六','週日'];
+  const icons = {
+    brand:'<rect x="4" y="6" width="15" height="14" rx="2.4"/><path d="M8 4v4m7-4v4M4 11h15m-10 4h2m2 0h2"/>',
+    calendar:'<rect x="3.5" y="5.5" width="17" height="15" rx="2"/><path d="M8 3.5v4m8-4v4m-12.5 3h17"/>',
+    plus:'<path d="M12 5v14M5 12h14"/>',
+    minus:'<path d="M5 12h14"/>',
+    panel:'<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M9 5v14"/>',
+    data:'<path d="M4 8h16m-4-4 4 4-4 4M20 16H4m4-4-4 4 4 4"/>',
+    upload:'<path d="M12 16V4m-4 4 4-4 4 4M4 16v4h16v-4"/>',
+    download:'<path d="M12 4v12m-4-4 4 4 4-4M4 16v4h16v-4"/>',
+    copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+    paste:'<rect x="7" y="5" width="13" height="16" rx="2"/><path d="M11 6V4a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v2m-5 6h5m-5 4h5"/>',
+    note:'<rect x="4" y="3.5" width="16" height="17" rx="2"/><path d="M8 9h8m-8 4h8m-8 4h5"/>',
+    grip:'<path d="M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01" stroke-width="3"/>',
+    left:'<path d="m14.5 6-6 6 6 6"/>',
+    right:'<path d="m9.5 6 6 6-6 6"/>',
+    layers:'<path d="m12 3 9 5-9 5-9-5 9-5ZM3 12l9 5 9-5M3 16l9 5 9-5"/>',
+    shield:'<path d="M12 21s7-3 7-9V6l-7-3-7 3v6c0 6 7 9 7 9Z"/><path d="m9 12 2 2 4-4"/>',
+    move:'<path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3m12-6 3 3-3 3"/>',
+    edit:'<path d="m14 6 4 4M5 19l4.8-1.1L20 7.7 16.3 4 6.1 14.2 5 19Z"/>',
+    lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4m-4 4v2"/>',
+    unlock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2m-3.5 10v2"/>',
+    close:'<path d="m6 6 12 12M18 6 6 18"/>',
+    check:'<path d="m5 12 4 4L19 6"/>',
+  };
+  const palettes = {
+    purple:{ name:'紫色', swatch:'#7850d1', tint:'#eee6fc', ink:'#4d2b91' },
+    green:{ name:'綠色', swatch:'#24836a', tint:'#e0f4eb', ink:'#155746' },
+    orange:{ name:'橘色', swatch:'#c56b2c', tint:'#fff0df', ink:'#814619' },
+    blue:{ name:'藍色', swatch:'#4d76d6', tint:'#e7efff', ink:'#2d4f9a' },
+    pink:{ name:'粉色', swatch:'#ba507f', tint:'#fbe7f1', ink:'#84345b' },
+    teal:{ name:'藍綠色', swatch:'#218493', tint:'#e1f3f7', ink:'#195563' },
+    gray:{ name:'灰色', swatch:'#6c6b80', tint:'#eeedf2', ink:'#49485a' },
+  };
+
+  function svg(icon) {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + icons[icon] + '</svg>';
+  }
+
+  function paintIcons(scope) {
+    scope.querySelectorAll('[data-icon]').forEach(node => {
+      node.innerHTML = svg(node.dataset.icon);
+    });
+  }
+
+  function escape(value) {
+    return String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+  }
+
+  const pad = number => String(number).padStart(2, '0');
+  const dayKey = date => [String(date.getFullYear()).padStart(4,'0'),pad(date.getMonth()+1),pad(date.getDate())].join('-');
+  const timeKey = date => pad(date.getHours()) + ':' + pad(date.getMinutes());
+  const fromDay = day => new Date(day + 'T00:00:00');
+  const startOfDay = date => fromDay(dayKey(date));
+  const today = () => startOfDay(new Date());
+  const monthStart = date => new Date(date.getFullYear(), date.getMonth(), 1);
+  const monthText = date => date.getFullYear() + ' 年 ' + (date.getMonth()+1) + ' 月';
+  const shortDate = date => (date.getMonth()+1) + ' 月 ' + date.getDate() + ' 日';
+  const weekday = date => weekdays[(date.getDay()+6)%7];
+  const longDate = date => monthText(date) + ' ' + date.getDate() + ' 日 ' + weekday(date);
+  const minutes = date => date.getHours()*60 + date.getMinutes();
+  const dateList = (start, count) => Array.from({length:count}, (_, index) => addDays(start,index));
+  const weekStart = date => addDays(startOfDay(date), -((date.getDay()+6)%7));
+  const uid = () => globalThis.crypto?.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2);
+
+  function addDays(date, days) {
+    const next = new Date(date);
+    next.setDate(next.getDate() + days);
+    return next;
+  }
+
+  function atMinute(date, minute) {
+    const next = startOfDay(date);
+    next.setHours(0, minute, 0, 0);
+    return next;
+  }
+
+  function shiftMonth(date, offset) {
+    const month = new Date(date.getFullYear(),date.getMonth()+offset,1);
+    const end = new Date(month.getFullYear(),month.getMonth()+1,0);
+    month.setDate(Math.min(date.getDate(),end.getDate()));
+    return month;
+  }
+
+  function palette(calendar) {
+    return palettes[calendar?.color] || palettes.purple;
+  }
+
+  function paletteStyle(calendar) {
+    const {swatch,tint,ink} = palette(calendar);
+    return '--swatch:' + swatch + ';--event-tint:' + tint + ';--event-ink:' + ink;
+  }
+
+  const initialDay = today();
+  const demoCalendar = {id:"rixu-demo",name:"示範行事曆",color:"teal",visible:true};
+
+  function seedExamples(state) {
+    if (state.examplesSeeded) return false;
+    state.examplesSeeded = true;
+    if (state.calendars.some(calendar => calendar.id === demoCalendar.id)) return true;
+    state.calendars.unshift({...demoCalendar});
+    const examples = [
+      [initialDay,"09:00","10:00","閱讀時間"],
+      [initialDay,"10:30","11:00","休息"],
+      [initialDay,"14:00","15:00","整理筆記"],
+      [addDays(initialDay,1),"10:00","11:00","練習時間"],
+    ];
+    state.events.push(...examples.map(([date,start,end,title],index) => ({
+      id:demoCalendar.id + "-" + index,
+      title,
+      start:submittedDate(dayKey(date),start),
+      end:submittedDate(dayKey(date),end),
+      calendarIds:[demoCalendar.id],
+      notes:"",
+      example:true,
+    })));
+    return true;
+  }
+
+  function starterState() {
+    return {calendars:[
+      {id:'work',name:'工作',color:'purple',visible:true},
+      {id:'personal',name:'個人',color:'green',visible:true},
+      {id:'life',name:'生活',color:'orange',visible:true},
+      {id:'focus',name:'專注時間',color:'blue',visible:true},
+    ],events:[]};
+  }
+
+  let storageWorks = true;
+  function load() {
+    try {
+      const stored = localStorage.getItem(storageKey);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed.calendars) && Array.isArray(parsed.events)) return parsed;
+      }
+    } catch {
+      storageWorks = false;
+    }
+    return starterState();
+  }
+
+  let state = load();
+  const seededExamples = seedExamples(state);
+  let migratedCalendars = false;
+  for (const event of state.events) {
+    if (event.calendarIds.length <= 1) continue;
+    event.calendarIds = event.calendarIds.slice(0,1);
+    migratedCalendars = true;
+  }
+  let selected = initialDay;
+  let miniMonth = monthStart(selected);
+  let view = ['day','week','month'].includes(state.view) ? state.view : (root.clientWidth < 650 ? 'day' : 'week');
+  let editingEvent = null;
+  let editingCalendar = null;
+  let deletePending = false;
+  let deleteCalendarPending = false;
+  let zoom = zoomLevels.includes(state.zoom) ? state.zoom : 1;
+  const undoHistory = [];
+  let toastTimer = null;
+  let drag = null;
+  let calendarDrag = null;
+  let durationScroll = null;
+  let ignoreClickUntil = 0;
+  let eventMenuContext = null;
+  let copiedEvent = null;
+  let hoveredCard = null;
+  let focusedCard = null;
+  let discardTarget = null;
+
+  function updateStorageNote() {
+    find('#rixu-storage-note').textContent = storageWorks ? '資料儲存在此瀏覽器' : '此預覽無法保留變更';
+  }
+
+  function save() {
+    state.view = view;
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(state));
+      storageWorks = true;
+    } catch {
+      storageWorks = false;
+    }
+    updateStorageNote();
+  }
+
+  function notify(message, offerUndo = false) {
+    const toast = find('#rixu-toast');
+    find('#rixu-toast-text').textContent = message;
+    find('[data-action="undo"]').hidden = !offerUndo;
+    toast.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { toast.hidden = true; }, offerUndo ? 7500 : 3500);
+  }
+
+  function recordChange(events,message,undoMessage,restoreCalendar) {
+    undoHistory.push({events,undoMessage,restoreCalendar});
+    notify(message,true);
+  }
+
+  function undoLastChange() {
+    const change = undoHistory.at(-1);
+    if (!change) return false;
+    const locked = new Set(state.calendars.filter(calendar => calendar.locked).map(calendar => calendar.id));
+    const currentLocked = state.events.filter(event => locked.has(event.calendarIds[0]));
+    const restoredLocked = new Set(change.events.filter(event => locked.has(event.calendarIds[0])));
+    if (currentLocked.length !== restoredLocked.size || currentLocked.some(event => !restoredLocked.has(event))) {
+      notify('請先解鎖行事曆再復原',true);
+      return true;
+    }
+    undoHistory.pop();
+    durationScroll = null;
+    change.restoreCalendar?.();
+    state.events = change.events;
+    save();
+    render();
+    notify(change.undoMessage,undoHistory.length > 0);
+    return true;
+  }
+
+  function calendarById(id) {
+    return state.calendars.find(calendar => calendar.id === id);
+  }
+
+  function eventCalendar(event) {
+    return calendarById(event.calendarIds[0]);
+  }
+
+  function calendarPriority(event) {
+    return state.calendars.findIndex(calendar => calendar.id === event.calendarIds[0]);
+  }
+
+  function compareByCalendar(a,b) {
+    return calendarPriority(a)-calendarPriority(b) || a.start-b.start || b.end-a.end;
+  }
+
+  function eventDuration(event) {
+    if (event.end === event.start) return '僅設定開始時間';
+    let remaining = Math.floor((event.end-event.start)/1000);
+    if (!remaining) return '不到 1 秒';
+    const parts = [];
+    for (const [unit,name] of [[86400,'天'],[3600,'小時'],[60,'分鐘'],[1,'秒']]) {
+      const count = Math.floor(remaining/unit);
+      if (count) parts.push(count + ' ' + name);
+      remaining %= unit;
+    }
+    return parts.join(' ');
+  }
+
+  function currentRange() {
+    if (view === 'day') return [startOfDay(selected), addDays(startOfDay(selected),1)];
+    if (view === 'week') return [weekStart(selected), addDays(weekStart(selected),7)];
+    const first = monthStart(selected);
+    return [first, shiftMonth(first,1)];
+  }
+
+  function calendarControl(calendar, checked, kind) {
+    const filter = kind === 'filter';
+    return '<label class="calendar-check" style="' + paletteStyle(calendar) + '"><input ' +
+      (filter ? 'type="checkbox" data-filter="' + escape(calendar.id) + '"' : 'type="radio" name="calendarId" value="' + escape(calendar.id) + '"') +
+      (!filter && calendar.locked ? ' disabled' : '') + (checked ? ' checked' : '') +
+      '><span title="' + escape(calendar.name) + '">' + escape(calendar.name) + '</span></label>';
+  }
+
+  function renderSidebar() {
+    const [rangeStart,rangeEnd] = currentRange();
+    const month = miniMonth.getMonth();
+    const first = weekStart(miniMonth);
+    const todayKey = dayKey(today());
+    find('#rixu-mini-title').textContent = monthText(miniMonth);
+    find('#rixu-mini-days').innerHTML = dateList(first,42).map(day => {
+      const key = dayKey(day);
+      const classes = [
+        'mini-day',
+        day.getMonth() !== month ? 'outside' : '',
+        view === 'week' && day >= rangeStart && day < rangeEnd ? 'in-range' : '',
+        key === todayKey ? 'is-today' : '',
+        key === dayKey(selected) ? 'is-active' : '',
+      ];
+      return '<button type="button" class="' + classes.join(' ') + '" data-date="' + key + '" aria-label="' +
+        escape(longDate(day)) + '" aria-pressed="' + (key === dayKey(selected)) + '"' +
+        (key === todayKey ? ' aria-current="date"' : '') + '>' + day.getDate() + '</button>';
+    }).join('');
+    const calendars = state.calendars.map(calendar =>
+      '<div class="calendar-row" data-sidebar-calendar="' + escape(calendar.id) + '" style="' + paletteStyle(calendar) + '">' +
+      '<button type="button" class="icon-button calendar-grip" data-calendar-grip aria-keyshortcuts="ArrowUp ArrowDown" aria-label="調整' +
+      escape(calendar.name) + '的順序" title="拖曳或使用上下方向鍵排序">' + svg('grip') + '</button>' +
+      calendarControl(calendar, calendar.visible, 'filter') +
+      '<button type="button" class="icon-button calendar-lock" data-lock-calendar="' + escape(calendar.id) +
+      '" aria-label="鎖定' + escape(calendar.name) + '行事曆" aria-pressed="' + Boolean(calendar.locked) +
+      '" title="' + (calendar.locked ? '解鎖行事曆' : '鎖定行事曆') + '">' + svg(calendar.locked ? 'lock' : 'unlock') + '</button>' +
+      '<button type="button" class="icon-button calendar-edit" data-edit-calendar="' + escape(calendar.id) +
+      '" aria-label="編輯' + escape(calendar.name) + '行事曆" title="編輯行事曆"' +
+      (calendar.locked ? ' disabled' : '') + '>' + svg('edit') + '</button></div>'
+    ).join('');
+    calendarList.innerHTML = (calendars || '<p class="no-calendars">尚無行事曆</p>') + (state.events.some(event => event.example && !eventCalendar(event)?.locked)
+      ? '<button type="button" class="clear-examples" data-action="clear-examples">清除示範活動</button>' : '');
+    updateStorageNote();
+    if (hoveredCard || focusedCard) updateCardPreview();
+  }
+
+  function renderHeader() {
+    const [first,lastExclusive] = currentRange();
+    const last = addDays(lastExclusive,-1);
+    find('#rixu-period-title').textContent = monthText(view === 'week' ? first : selected);
+    find('#rixu-period-range').textContent = view === 'week' ? shortDate(first) + ' – ' + shortDate(last)
+      : view === 'day' ? shortDate(selected) + '・' + weekday(selected)
+      : '共 ' + last.getDate() + ' 天';
+    const interval = view === 'week' ? '週' : '個月';
+    const previous = find('[data-action="prev"]');
+    const next = find('[data-action="next"]');
+    previous.setAttribute('aria-label',view === 'day' ? '前一天' : '上' + interval);
+    next.setAttribute('aria-label',view === 'day' ? '後一天' : '下' + interval);
+    if (view === 'day') {
+      previous.setAttribute('aria-keyshortcuts','ArrowLeft');
+      next.setAttribute('aria-keyshortcuts','ArrowRight');
+    } else {
+      previous.removeAttribute('aria-keyshortcuts');
+      next.removeAttribute('aria-keyshortcuts');
+    }
+    root.querySelectorAll('[data-view]').forEach(button => {
+      button.setAttribute('aria-pressed', String(button.dataset.view === view));
+    });
+  }
+
+  function visibleEvents() {
+    const visible = new Set(state.calendars.filter(calendar => calendar.visible).map(calendar => calendar.id));
+    return state.events.filter(event => visible.has(event.calendarIds[0]));
+  }
+
+  function touches(event, first, lastExclusive) {
+    if (event.start === event.end) return event.start >= first.getTime() && event.start < lastExclusive.getTime();
+    return event.start < lastExclusive.getTime() && event.end > first.getTime();
+  }
+
+  function eventsOn(events, day) {
+    const tomorrow = addDays(day,1);
+    return events.filter(event => touches(event,day,tomorrow));
+  }
+
+  function eventCard(event, day, { startMinute, endMinute, column, columns } = {}) {
+    const start = new Date(event.start);
+    const end = new Date(event.end);
+    const calendar = eventCalendar(event);
+    const style = [paletteStyle(calendar)];
+    const inTimeline = startMinute !== undefined;
+    const point = event.start === event.end;
+    const duration = endMinute-startMinute;
+    const short = inTimeline && !point && duration < 22;
+    const note = state.showNotes !== false ? event.notes?.trim() : '';
+    const stacked = Boolean(note) && (!inTimeline || duration >= 55);
+    let time = timeKey(start);
+    if (inTimeline) {
+      if (!point) time = (start < day ? '00:00' : timeKey(start)) + ' – ' + (end >= addDays(day,1) ? '24:00' : timeKey(end));
+      style.push('top:calc(var(--hour) * ' + startMinute/60 + ')');
+      style.push(point ? 'height:calc(20px * var(--calendar-zoom))' : 'height:max(9px,calc(var(--hour) * ' + duration/60 + ' - 1px))');
+      style.push('left:calc(' + (100*column/columns) + '% + 3px)');
+      style.push('width:calc(' + (100/columns) + '% - 6px)');
+    }
+    const interval = longDate(start) + ' ' + timeKey(start) + (point ? '' : ' 至 ' + longDate(end) + ' ' + timeKey(end));
+    const name = event.title + '，' + interval + '，' + (calendar?.name || '') + (calendar?.locked ? '，行事曆已鎖定' : '');
+    const heading = inTimeline && !point ? '<strong>' + escape(event.title) + '</strong>'
+      : '<strong><span class="event-time">' + time + '</span>' + escape(event.title) + '</strong>';
+    const noteMarkup = note ? '<span class="event-note" aria-hidden="true">' + svg('note') +
+      '<span class="event-note-text">' + escape(note) + '</span></span>' : '';
+    const inlineHeading = note && !stacked ? '<span class="event-heading">' + heading + noteMarkup + '</span>' : heading;
+    const clock = inTimeline && !point ? '<span class="event-time">' + time + '</span>' : '';
+    const contents = inlineHeading + clock + (stacked ? noteMarkup : '');
+    const resize = !calendar?.locked && event.end <= addDays(day,1).getTime()
+      ? '<span class="resize-handle" data-resize aria-hidden="true"></span>' : '';
+    const lock = calendar?.locked ? '<span class="event-lock" aria-hidden="true">' + svg('lock') + '</span>' : '';
+    const classes = [
+      'event',
+      point ? 'point compact' : '',
+      inTimeline && !point && duration < 40 ? 'compact' : '',
+      short ? 'short' : '',
+      inTimeline && duration >= 55 ? 'roomy' : '',
+      stacked ? 'note-stacked' : '',
+      calendar?.locked ? 'is-locked' : '',
+    ];
+    const description = '活動長度：' + eventDuration(event) + (note ? '。備註：' + note : '');
+    return '<button type="button" class="' + classes.filter(Boolean).join(' ') + '" aria-keyshortcuts="Shift+F10" data-event="' + escape(event.id) + '" data-event-day="' +
+      dayKey(day) + '" aria-label="' + escape(name) + '" aria-description="' + escape(description) +
+      '" style="' + style.join(';') + '">' + contents + resize + lock + '</button>';
+  }
+
+  function daySegment(event,day) {
+    const midnight = addDays(day,1).getTime();
+    return {
+      startMinute:event.start <= day.getTime() ? 0 : minutes(new Date(event.start)),
+      endMinute:event.end >= midnight ? 1440 : minutes(new Date(event.end)) + (event.start === event.end ? 21 : 0),
+    };
+  }
+
+  function layoutDay(events, day) {
+    const segments = eventsOn(events,day).map(event => ({event,...daySegment(event,day)}))
+      .sort((a,b) => a.startMinute-b.startMinute || b.endMinute-a.endMinute);
+    const rendered = [];
+    let group = [];
+    let groupEnd = 0;
+
+    function flushGroup() {
+      group.sort((a,b) => compareByCalendar(a.event,b.event));
+      const placed = [];
+      let columns = 0;
+      for (const segment of group) {
+        const column = placed.reduce((next,other) => (
+          segment.startMinute < other.endMinute && segment.endMinute > other.startMinute
+            ? Math.max(next,other.column+1) : next
+        ),0);
+        placed.push({...segment,column});
+        columns = Math.max(columns,column+1);
+      }
+      for (const segment of placed) {
+        rendered.push(eventCard(segment.event,day,{...segment,columns}));
+      }
+      group = [];
+    }
+
+    for (const segment of segments) {
+      if (segment.startMinute >= groupEnd) {
+        flushGroup();
+        groupEnd = 0;
+      }
+      groupEnd = Math.max(groupEnd,segment.endMinute);
+      group.push(segment);
+    }
+    flushGroup();
+    return rendered.join('');
+  }
+
+  function zoneLabel() {
+    const offset = -new Date().getTimezoneOffset();
+    const abs = Math.abs(offset);
+    return 'GMT' + (offset < 0 ? '−' : '+') + Math.floor(abs/60) + (abs%60 ? ':' + pad(abs%60) : '');
+  }
+
+  function timelineHtml(events, first) {
+    const days = dateList(first, view === 'week' ? 7 : 1);
+    const now = new Date();
+    const nowDay = dayKey(now);
+    const headings = days.map(day => {
+      const key = dayKey(day);
+      return '<button type="button" class="day-heading' + (key === nowDay ? ' is-today' : '') +
+        '" data-open-day="' + key + '" aria-label="' + escape(longDate(day)) + '"' +
+        (key === nowDay ? ' aria-current="date"' : '') + '><span>' + weekday(day) +
+        '</span><span class="day-number">' + day.getDate() + '</span></button>';
+    }).join('');
+    const hours = Array.from({length:24}, (_, hour) => '<span style="top:calc(var(--hour) * ' + hour + ')">' + pad(hour) + ':00</span>').join('');
+    const columns = days.map(day => {
+      const key = dayKey(day);
+      const current = key === nowDay;
+      return '<div class="time-column' + (current ? ' is-today' : '') + '" data-time-day="' + key + '">' +
+        layoutDay(events,day) + (current ? '<div class="now-line" style="top:calc(var(--hour) * ' +
+        minutes(now)/60 + ')" aria-hidden="true"></div>' : '') + '</div>';
+    }).join('');
+    return '<div class="time-grid' + (days.length > 1 ? ' multi-day-grid' : '') + '" style="--days:' + days.length + '"><div class="timeline-head"><div class="zone">' +
+      zoneLabel() + '</div>' + headings + '</div><div class="timeline-body"><div class="gutter" aria-hidden="true">' +
+      hours + '</div>' + columns + '</div></div>';
+  }
+
+  function monthHtml(events, first, lastExclusive) {
+    const gridStart = weekStart(first);
+    const startOffset = (first.getDay()+6)%7;
+    const weeks = Math.ceil((startOffset + addDays(lastExclusive,-1).getDate())/7);
+    const nowDay = dayKey(today());
+    const labels = weekdays.map(label => '<span>' + label + '</span>').join('');
+    const cells = dateList(gridStart,weeks*7).map(day => {
+      const key = dayKey(day);
+      const current = key === nowDay;
+      const classes = 'month-cell' + (current ? ' is-today' : '') + (day < first || day >= lastExclusive ? ' outside' : '');
+      return '<div class="' + classes + '" data-month-day="' + key + '"><button type="button" class="month-number" data-open-day="' +
+        key + '" aria-label="' + escape(longDate(day)) + '"' + (current ? ' aria-current="date"' : '') + '>' +
+        day.getDate() + '</button>' + eventsOn(events,day).sort(compareByCalendar).map(event => eventCard(event,day)).join('') + '</div>';
+    }).join('');
+    return '<div class="month-grid"><div class="month-weekdays">' + labels + '</div><div class="month-days">' + cells + '</div></div>';
+  }
+
+  function hourHeight() {
+    return schedule.querySelector('.timeline-body').getBoundingClientRect().height/24;
+  }
+
+  function renderBoard(resetScroll = false) {
+    clearCardPreview();
+    const [first,last] = currentRange();
+    const events = visibleEvents();
+    const scrollTop = schedule.scrollTop;
+    const scrollLeft = schedule.scrollLeft;
+    schedule.innerHTML = view === 'month' ? monthHtml(events,first,last) : timelineHtml(events,first);
+    const firstHour = events.reduce((hour,event) =>
+      touches(event,first,last) ? Math.min(hour,new Date(Math.max(event.start, first.getTime())).getHours()) : hour,8);
+    schedule.scrollTop = resetScroll ? (view === 'month' ? 0 : Math.max(0,firstHour*hourHeight()-9)) : scrollTop;
+    if (resetScroll) {
+      schedule.scrollLeft = 0;
+      const selectedDay = schedule.querySelector('[data-month-day="' + dayKey(selected) + '"],[data-open-day="' + dayKey(selected) + '"]');
+      if (selectedDay && schedule.scrollWidth > schedule.clientWidth) {
+        const bounds = selectedDay.getBoundingClientRect();
+        schedule.scrollLeft = bounds.left-schedule.getBoundingClientRect().left+(bounds.width-schedule.clientWidth)/2;
+      }
+    } else {
+      schedule.scrollLeft = scrollLeft;
+    }
+    const count = events.filter(event => touches(event,first,last)).length;
+    find('#rixu-event-count').textContent = count + ' 項活動';
+  }
+
+  function render(resetScroll = false) {
+    renderHeader();
+    renderSidebar();
+    renderBoard(resetScroll);
+  }
+
+  function pickDate(date, newView = view) {
+    const viewChanged = newView !== view;
+    selected = startOfDay(date);
+    miniMonth = monthStart(selected);
+    view = newView;
+    if (viewChanged) save();
+    render(viewChanged);
+  }
+
+  function navigate(offset) {
+    const date = view === 'month' ? shiftMonth(selected,offset) : addDays(selected,offset*(view === 'week' ? 7 : 1));
+    pickDate(date);
+  }
+
+  function error(form, message = '') {
+    const node = form.querySelector('.form-error');
+    node.textContent = message;
+    node.hidden = !message;
+  }
+
+  function formSnapshot(form) {
+    return JSON.stringify([...new FormData(form)]);
+  }
+
+  function readTimePart(part) {
+    const value = Number(part.value);
+    const maximum = Number(part.getAttribute('aria-valuemax'));
+    return /^\d{1,2}$/.test(part.value) && value <= maximum ? value : null;
+  }
+
+  function syncTimePicker(picker) {
+    const hour = readTimePart(picker.hour);
+    const minute = readTimePart(picker.minute);
+    for (const [part,value] of [[picker.hour,hour],[picker.minute,minute]]) {
+      if (value === null) {
+        part.removeAttribute('aria-valuenow');
+        part.setAttribute('aria-invalid','true');
+      } else {
+        part.setAttribute('aria-valuenow',String(value));
+        part.removeAttribute('aria-invalid');
+      }
+    }
+    picker.value.value = hour === null || minute === null ? '' : pad(hour) + ':' + pad(minute);
+    if (picker.value.value) picker.lastValid = picker.value.value;
+  }
+
+  function setPickerTime(picker,time) {
+    [picker.hour.value,picker.minute.value] = time.split(':');
+    syncTimePicker(picker);
+  }
+
+  function stepTimePart(picker,part,step) {
+    const [lastHour,lastMinute] = picker.lastValid.split(':').map(Number);
+    let hour = readTimePart(picker.hour) ?? lastHour;
+    let minute = readTimePart(picker.minute) ?? lastMinute;
+    if (part === picker.hour) {
+      hour = (hour+step+24)%24;
+    } else {
+      const total = (hour*60+minute+step+1440)%1440;
+      hour = Math.floor(total/60);
+      minute = total%60;
+    }
+    setPickerTime(picker,pad(hour) + ':' + pad(minute));
+    picker.value.dispatchEvent(new Event('change',{bubbles:true}));
+  }
+
+  function bindTimePart(picker,part) {
+    let wheelDistance = 0;
+    let lastDirection = 0;
+    let lastWheel = 0;
+    part.addEventListener('focus',() => part.select());
+    part.addEventListener('input',() => {
+      part.value = part.value.normalize('NFKC').replace(/[^0-9]/g,'').slice(0,2);
+      syncTimePicker(picker);
+    });
+    part.addEventListener('change',() => {
+      const value = readTimePart(part);
+      if (value !== null) part.value = pad(value);
+      syncTimePicker(picker);
+      picker.value.dispatchEvent(new Event('change',{bubbles:true}));
+    });
+    part.addEventListener('keydown', event => {
+      if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+      event.preventDefault();
+      stepTimePart(picker,part,event.key === 'ArrowUp' ? 1 : -1);
+      part.select();
+    });
+    part.addEventListener('pointerleave',() => { wheelDistance = 0; });
+    part.addEventListener('wheel', event => {
+      if (event.ctrlKey || event.metaKey || !event.deltaY || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+      event.preventDefault();
+      const direction = event.deltaY < 0 ? 1 : -1;
+      if (direction !== lastDirection || event.timeStamp-lastWheel > 220) wheelDistance = 0;
+      lastDirection = direction;
+      lastWheel = event.timeStamp;
+      wheelDistance += event.deltaMode === 0 ? Math.abs(event.deltaY) : 24;
+      if (wheelDistance < 24) return;
+      wheelDistance = 0;
+      stepTimePart(picker,part,direction);
+    },{passive:false});
+  }
+
+  function setEventMode(duplicate = false, readOnly = false) {
+    find('#rixu-event-title').textContent = readOnly ? '檢視活動' : duplicate ? '複製活動' : editingEvent ? '編輯活動' : '新增活動';
+    find('#rixu-event-locked').hidden = !readOnly;
+    find('#rixu-event-fields').disabled = readOnly;
+    const deleteButton = find('[data-action="delete-event"]');
+    deleteButton.hidden = readOnly || !editingEvent;
+    deleteButton.textContent = '刪除活動';
+    find('[data-action="duplicate-editing"]').hidden = readOnly || !editingEvent;
+    eventForm.querySelector('[type="submit"]').hidden = readOnly;
+    eventForm.querySelector('.modal-actions [data-action="close"]').textContent = readOnly ? '關閉' : '取消';
+  }
+
+  function openEvent(date, minute = 540, source = null, duplicate = false) {
+    if (!state.calendars.length) return openCalendar();
+    const sourceCalendar = source ? eventCalendar(source) : null;
+    const readOnly = Boolean(sourceCalendar?.locked && !duplicate);
+    const calendar = readOnly ? sourceCalendar : availableCalendar(sourceCalendar);
+    if (!calendar) return notify('請先解鎖或新增行事曆');
+    clearCardPreview();
+    editingEvent = duplicate ? null : source;
+    deletePending = false;
+    eventForm.reset();
+    error(eventForm);
+    const start = source ? new Date(source.start) : atMinute(date,minute);
+    const end = source ? new Date(source.end) : new Date(start.getTime()+3600000);
+    const fields = eventForm.elements;
+    fields.title.value = source?.title || '';
+    fields.notes.value = source?.notes || '';
+    fields.startDate.value = dayKey(start);
+    setPickerTime(startPicker,timeKey(start));
+    fields.endDate.value = dayKey(end);
+    setPickerTime(endPicker,timeKey(end));
+    fields.point.checked = source !== null && source.start === source.end;
+    updateEndFields();
+    find('#rixu-event-calendars').innerHTML = state.calendars.map(choice =>
+      calendarControl(choice,choice.id === calendar.id,'event')).join('');
+    setEventMode(duplicate,readOnly);
+    formSnapshots.set(eventForm,duplicate ? null : formSnapshot(eventForm));
+    if (!eventModal.open) eventModal.showModal();
+    if (readOnly) eventForm.querySelector('.modal-actions [data-action="close"]').focus();
+    else fields.title.focus();
+  }
+
+  function openCalendar(calendar = null) {
+    if (calendar?.locked) return notify('請先解鎖行事曆');
+    editingCalendar = calendar;
+    deleteCalendarPending = false;
+    calendarForm.reset();
+    error(calendarForm);
+    calendarForm.elements.name.value = calendar?.name || '';
+    const colorsInUse = state.calendars.map(item => item.color);
+    const selectedColor = calendar?.color || Object.keys(palettes).find(color => !colorsInUse.includes(color)) || 'purple';
+    find('#rixu-colors').innerHTML = Object.entries(palettes).map(([color,{name,swatch}]) =>
+      '<input type="radio" name="color" value="' + color + '" aria-label="' + name + '" title="' + name +
+      '" style="--swatch:' + swatch + '"' + (color === selectedColor ? ' checked' : '') + '>').join('');
+    find('#rixu-calendar-title').textContent = calendar ? '編輯行事曆' : '新增行事曆';
+    find('#rixu-delete-warning').hidden = true;
+    const deleteButton = find('[data-action="delete-calendar"]');
+    deleteButton.hidden = !calendar;
+    deleteButton.textContent = '刪除行事曆';
+    formSnapshots.set(calendarForm,formSnapshot(calendarForm));
+    calendarModal.showModal();
+    calendarForm.elements.name.focus();
+  }
+
+  function focusEvent(id) {
+    const card = [...schedule.querySelectorAll('[data-event]')].find(node =>
+      node.dataset.event === id && node.getBoundingClientRect().height > 0);
+    card?.focus({preventScroll:true});
+  }
+
+  function submittedDate(date, time) {
+    if (!date || !time) return NaN;
+    const parsed = new Date(date + 'T' + time);
+    return dayKey(parsed) === date && timeKey(parsed) === time ? parsed.getTime() : NaN;
+  }
+
+  function saveEvent() {
+    if (editingEvent && eventCalendar(editingEvent)?.locked) return;
+    const data = new FormData(eventForm);
+    const title = data.get('title').trim();
+    const start = submittedDate(data.get('startDate'),data.get('startTime'));
+    const point = data.has('point');
+    const end = point ? start : submittedDate(data.get('endDate'),data.get('endTime'));
+    const calendar = calendarById(data.get('calendarId'));
+    if (!title) return error(eventForm,'請輸入活動名稱。');
+    if (!Number.isFinite(start) || !Number.isFinite(end)) return error(eventForm,'請輸入有效的開始與結束時間。');
+    if (!point && end <= start) return error(eventForm,'結束時間必須晚於開始時間。');
+    if (!calendar || calendar.locked) return error(eventForm,'請選擇未鎖定的行事曆。');
+    const existing = editingEvent;
+    const saved = {id:existing?.id || uid(),title,start,end,calendarIds:[calendar.id],notes:data.get('notes').trim()};
+    if (existing && existing.title === saved.title && (existing.notes || '') === saved.notes &&
+      existing.start === start && existing.end === end && existing.calendarIds[0] === calendar.id) {
+      eventModal.close();
+      return;
+    }
+    const previousEvents = state.events;
+    state.events = existing ? state.events.map(item => item.id === existing.id ? saved : item) : [...state.events,saved];
+    calendar.visible = true;
+    save();
+    eventModal.close();
+    showSavedEvent(saved);
+    recordChange(previousEvents,existing ? '活動已更新' : '活動已新增',existing ? '活動編輯已復原' : '已復原新增活動');
+  }
+
+  function showSavedEvent(saved) {
+    const {start} = saved;
+    const [first,last] = currentRange();
+    if (!touches(saved,first,last)) {
+      selected = startOfDay(new Date(start));
+      miniMonth = monthStart(selected);
+    }
+    render();
+    if (view !== 'month') {
+      const day = startOfDay(new Date(start));
+      const [visibleStart,visibleEnd] = currentRange();
+      if (day >= visibleStart && day < visibleEnd) {
+        const top = minutes(new Date(start))/60*hourHeight();
+        const head = schedule.querySelector('.timeline-head').offsetHeight;
+        if (top < schedule.scrollTop || top + head + 30 > schedule.scrollTop + schedule.clientHeight) {
+          schedule.scrollTop = Math.max(0,top-hourHeight());
+        }
+      }
+    }
+    focusEvent(saved.id);
+  }
+
+  function updateEndFields() {
+    const point = eventForm.elements.point.checked;
+    const endFields = find('#rixu-end-fields');
+    endFields.hidden = point;
+    endFields.disabled = point;
+  }
+
+  eventForm.addEventListener('change', event => {
+    if (event.target.name === 'point') updateEndFields();
+    if (event.target.name !== 'startDate' && event.target.name !== 'startTime') return;
+    const fields = eventForm.elements;
+    const start = submittedDate(fields.startDate.value, fields.startTime.value);
+    const end = submittedDate(fields.endDate.value, fields.endTime.value);
+    if (Number.isFinite(start) && (!Number.isFinite(end) || end <= start)) {
+      const next = new Date(start+3600000);
+      fields.endDate.value = dayKey(next);
+      setPickerTime(endPicker,timeKey(next));
+    }
+  });
+
+  function saveCalendar() {
+    if (editingCalendar?.locked) return error(calendarForm,'請先解鎖行事曆。');
+    const data = new FormData(calendarForm);
+    const name = data.get('name').trim();
+    if (!name) return error(calendarForm,'請輸入行事曆名稱。');
+    if (state.calendars.some(item => item.id !== editingCalendar?.id && item.name === name)) {
+      return error(calendarForm,'已有同名的行事曆。');
+    }
+    const color = data.get('color');
+    if (editingCalendar) Object.assign(editingCalendar,{name,color});
+    else state.calendars.push({id:uid(),name,color,visible:true});
+    save();
+    calendarModal.close();
+    render();
+    notify(editingCalendar ? '行事曆已更新' : '行事曆已新增');
+  }
+
+  for (const [form, submit] of [[eventForm,saveEvent],[calendarForm,saveCalendar]]) {
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      submit();
+    });
+    if (root.hasAttribute('data-inline')) {
+      form.querySelector('[type=submit]').addEventListener('click', event => {
+        event.preventDefault();
+        submit();
+      });
+    }
+  }
+
+  function deleteEvent() {
+    if (!editingEvent || eventCalendar(editingEvent)?.locked) return;
+    if (!deletePending) {
+      deletePending = true;
+      find('[data-action="delete-event"]').textContent = '確認刪除';
+      return;
+    }
+    const removed = editingEvent;
+    const previousEvents = state.events;
+    state.events = state.events.filter(event => event.id !== removed.id);
+    save();
+    eventModal.close();
+    render();
+    recordChange(previousEvents,'活動已刪除','活動已還原');
+  }
+
+  function clearExamples() {
+    const previousEvents = state.events;
+    state.events = state.events.filter(event => !event.example || eventCalendar(event)?.locked);
+    save();
+    render();
+    recordChange(previousEvents,'示範活動已清除','示範活動已還原');
+  }
+
+  function deleteCalendar() {
+    const calendar = editingCalendar;
+    if (!calendar || calendar.locked) return;
+    const linked = state.events.filter(event => event.calendarIds[0] === calendar.id);
+    if (!deleteCalendarPending) {
+      deleteCalendarPending = true;
+      const warning = find('#rixu-delete-warning');
+      const deleted = linked.length ? '其中 ' + linked.length + ' 項活動會一併刪除。' : '';
+      warning.textContent = '確定要刪除「' + calendar.name + '」？' + deleted;
+      warning.hidden = false;
+      find('[data-action="delete-calendar"]').textContent = '確認刪除';
+      return;
+    }
+    const index = state.calendars.indexOf(calendar);
+    const previousEvents = state.events;
+    state.calendars.splice(index,1);
+    state.events = state.events.filter(event => event.calendarIds[0] !== calendar.id);
+    save();
+    calendarModal.close();
+    render();
+    recordChange(previousEvents,'行事曆已刪除','行事曆已還原',() => {
+      if (!calendarById(calendar.id)) state.calendars.splice(index,0,calendar);
+    });
+  }
+
+  function applySidebar() {
+    const open = sidebarMedia.matches ? state.sidebarMobileOpen === true : state.sidebarDesktopOpen !== false;
+    root.classList.toggle('sidebar-collapsed',!open);
+    find('.sidebar').hidden = !open;
+    const button = find('[data-action="toggle-sidebar"]');
+    const label = open ? '收合側欄' : '展開側欄';
+    button.setAttribute('aria-expanded',String(open));
+    button.setAttribute('aria-label',label);
+    button.title = label;
+  }
+
+  function toggleSidebar() {
+    const key = sidebarMedia.matches ? 'sidebarMobileOpen' : 'sidebarDesktopOpen';
+    state[key] = find('.sidebar').hidden;
+    applySidebar();
+    save();
+  }
+
+  function toggleCalendarLock(id) {
+    const calendar = calendarById(id);
+    if (!calendar) return;
+    calendar.locked = !calendar.locked;
+    save();
+    renderSidebar();
+    renderBoard();
+    [...calendarList.querySelectorAll('[data-lock-calendar]')].find(button => button.dataset.lockCalendar === id)?.focus({preventScroll:true});
+    notify(calendar.locked ? '行事曆已鎖定' : '行事曆已解鎖');
+  }
+
+  function applyZoom() {
+    root.style.setProperty('--calendar-zoom',zoom);
+    const percentage = zoom*100 + '%';
+    const indicator = find('[data-action="zoom-reset"]');
+    indicator.textContent = percentage;
+    indicator.setAttribute('aria-label','重設縮放，目前 ' + percentage);
+    find('[data-action="zoom-out"]').disabled = zoom === zoomLevels[0];
+    find('[data-action="zoom-in"]').disabled = zoom === zoomLevels.at(-1);
+  }
+
+  function changeZoom(direction) {
+    const next = direction === 0 ? 1 : zoomLevels[zoomLevels.indexOf(zoom)+direction];
+    if (next === undefined || next === zoom) return;
+    const grid = schedule.firstElementChild;
+    const ratio = next/zoom;
+    const centerX = (schedule.scrollLeft+schedule.clientWidth/2)/grid.clientWidth;
+    const top = schedule.scrollTop;
+    const oldHeight = grid.clientHeight;
+    zoom = next;
+    state.zoom = next;
+    applyZoom();
+    schedule.scrollTop = top*(view === 'month' ? grid.clientHeight/oldHeight : ratio);
+    schedule.scrollLeft = grid.clientWidth*centerX-schedule.clientWidth/2;
+    if (hoveredCard || focusedCard) updateCardPreview();
+    save();
+  }
+
+  function exportJson() {
+    dataMenu.open = false;
+    const data = {
+      version:1,
+      calendars:state.calendars,
+      events:state.events.map(event => ({
+        id:event.id,
+        title:event.title,
+        start:new Date(event.start).toISOString(),
+        end:event.end === event.start ? null : new Date(event.end).toISOString(),
+        calendarIds:event.calendarIds,
+        notes:event.notes,
+      })),
+    };
+    const json = JSON.stringify(data,null,2);
+    if (root.hasAttribute('data-inline')) {
+      find('#rixu-export-text').value = json;
+      find('#rixu-export-modal').showModal();
+      return;
+    }
+    const href = URL.createObjectURL(new Blob([json+'\n'],{type:'application/json'}));
+    const link = document.createElement('a');
+    link.href = href;
+    link.download = 'rixu-' + dayKey(today()) + '.json';
+    root.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(href),1000);
+    notify('JSON 已匯出');
+  }
+
+  function validId(id) {
+    return typeof id === 'string' && /^[A-Za-z0-9_-]+$/.test(id);
+  }
+
+  function readJsonDate(value) {
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})?$/.test(value)) return NaN;
+    const date = value.slice(0,10);
+    const datePart = new Date(date + 'T00:00:00Z');
+    if (!Number.isFinite(datePart.getTime()) || datePart.toISOString().slice(0,10) !== date) return NaN;
+    return new Date(value).getTime();
+  }
+
+  function parseImport(data) {
+    if (data?.version !== 1 || !Array.isArray(data.calendars) || !Array.isArray(data.events)) {
+      throw new Error('請使用日序匯出的 JSON 格式。');
+    }
+    const calendarIds = new Set();
+    const calendars = data.calendars.map((calendar,index) => {
+      if (!validId(calendar?.id) || calendarIds.has(calendar.id) ||
+        typeof calendar.name !== 'string' || !calendar.name.trim() || typeof calendar.color !== 'string' || !Object.hasOwn(palettes,calendar.color)) {
+        throw new Error('第 ' + (index+1) + ' 個行事曆的資料有誤。');
+      }
+      calendarIds.add(calendar.id);
+      return {id:calendar.id,name:calendar.name.trim(),color:calendar.color,visible:calendar.visible !== false,locked:calendar.locked === true};
+    });
+    const knownCalendars = new Set([...calendarIds,...state.calendars.map(calendar => calendar.id)]);
+    const eventIds = new Set();
+    const events = data.events.map((event,index) => {
+      const start = readJsonDate(event?.start);
+      const end = event?.end == null ? start : readJsonDate(event.end);
+      if (!validId(event?.id) || eventIds.has(event.id) ||
+        typeof event.title !== 'string' || !event.title.trim() || !Number.isFinite(start) || !Number.isFinite(end) || end < start ||
+        !Array.isArray(event.calendarIds) || !event.calendarIds.length || !event.calendarIds.every(id => knownCalendars.has(id)) ||
+        (event.notes != null && typeof event.notes !== 'string')) {
+        throw new Error('第 ' + (index+1) + ' 項活動的資料有誤。');
+      }
+      eventIds.add(event.id);
+      return {id:event.id,title:event.title.trim(),start,end,calendarIds:event.calendarIds.slice(0,1),notes:event.notes || ''};
+    });
+    return {calendars,events};
+  }
+
+  async function importJson() {
+    const file = fileInput.files[0];
+    fileInput.value = '';
+    if (!file) return;
+    let data;
+    try {
+      data = JSON.parse((await file.text()).replace(/^\uFEFF/,''));
+    } catch {
+      return notify('無法讀取 JSON 檔案。');
+    }
+    let rows;
+    try {
+      rows = parseImport(data);
+    } catch (error) {
+      return notify(error.message);
+    }
+    const calendarIds = new Set(state.calendars.map(calendar => calendar.id));
+    const eventIds = new Set(state.events.map(event => event.id));
+    const calendars = rows.calendars.filter(calendar => !calendarIds.has(calendar.id));
+    const newEvents = rows.events.filter(event => !eventIds.has(event.id));
+    const events = newEvents.filter(event => !eventCalendar(event)?.locked);
+    const previousEvents = state.events;
+    if (calendars.length || events.length) {
+      state.calendars.push(...calendars);
+      state.events = [...state.events,...events];
+      save();
+      const [first,last] = currentRange();
+      if (events.length && !events.some(event => touches(event,first,last))) {
+        const firstEvent = events.reduce((earliest,event) => event.start < earliest.start ? event : earliest);
+        selected = startOfDay(new Date(firstEvent.start));
+        miniMonth = monthStart(selected);
+        render(true);
+      } else {
+        render();
+      }
+    }
+    const skipped = rows.events.length-newEvents.length;
+    const lockedSkipped = newEvents.length-events.length;
+    const message = '已匯入 ' + events.length + ' 項活動、' + calendars.length + ' 個行事曆' +
+      (skipped ? '，略過 ' + skipped + ' 項既有活動' : '') +
+      (lockedSkipped ? '，略過 ' + lockedSkipped + ' 項鎖定行事曆的活動' : '');
+    if (events.length) recordChange(previousEvents,message,'已復原匯入的活動');
+    else notify(message);
+  }
+
+  function tooltipPeriod(event) {
+    const start = new Date(event.start);
+    const end = new Date(event.end);
+    const endDate = dayKey(start) === dayKey(end) ? '' : shortDate(end) + ' ';
+    return shortDate(start) + '・' + weekday(start) + '　' + timeKey(start) +
+      (event.end === event.start ? '' : ' – ' + endDate + timeKey(end));
+  }
+
+  function positionCardTooltip(card) {
+    const bounds = card.getBoundingClientRect();
+    const viewport = schedule.getBoundingClientRect();
+    const headerHeight = schedule.querySelector('.timeline-head,.month-weekdays')?.offsetHeight || 0;
+    if (bounds.bottom <= viewport.top+headerHeight || bounds.top >= viewport.bottom ||
+      bounds.right <= viewport.left || bounds.left >= viewport.right) {
+      eventTooltip.hidden = true;
+      return;
+    }
+    eventTooltip.hidden = false;
+    const width = eventTooltip.offsetWidth;
+    const height = eventTooltip.offsetHeight;
+    const right = Math.min(bounds.right,viewport.right)+8;
+    const left = Math.max(bounds.left,viewport.left)-width-8;
+    const below = Math.min(bounds.bottom,viewport.bottom)+6;
+    let x = bounds.left;
+    let y = bounds.top;
+    if (right+width <= window.innerWidth-8) x = right;
+    else if (left >= 8) x = left;
+    else y = below+height <= window.innerHeight-8 ? below : bounds.top-height-6;
+    eventTooltip.style.left = Math.max(8,Math.min(x,window.innerWidth-width-8)) + 'px';
+    eventTooltip.style.top = Math.max(8,Math.min(y,window.innerHeight-height-8)) + 'px';
+  }
+
+  function updateCardPreview() {
+    const card = hoveredCard || focusedCard;
+    const suppress = drag?.active || !eventMenu.hidden || dataMenu.open || root.querySelector('dialog[open]');
+    const event = card?.isConnected && !suppress ? state.events.find(item => item.id === card.dataset.event) : null;
+    const calendar = event ? eventCalendar(event) : null;
+    root.querySelectorAll('[data-sidebar-calendar]').forEach(row => {
+      row.classList.toggle('event-membership',row.dataset.sidebarCalendar === calendar?.id);
+    });
+    if (!event) {
+      eventTooltip.hidden = true;
+      return;
+    }
+    eventTooltip.querySelector('.tooltip-title').textContent = event.title;
+    eventTooltip.querySelector('.tooltip-time').textContent = tooltipPeriod(event);
+    eventTooltip.querySelector('.tooltip-duration strong').textContent = eventDuration(event);
+    eventTooltip.querySelector('.tooltip-calendars').innerHTML = calendar
+      ? '<span class="tooltip-calendar" style="' + paletteStyle(calendar) + '">' + escape(calendar.name) + '</span>' : '';
+    eventTooltip.querySelector('.tooltip-lock').hidden = !calendar?.locked;
+    const note = eventTooltip.querySelector('.tooltip-note');
+    note.textContent = state.showNotes !== false ? event.notes?.trim() || '' : '';
+    note.hidden = !note.textContent;
+    positionCardTooltip(card);
+  }
+
+  function clearCardPreview() {
+    hoveredCard = null;
+    focusedCard = null;
+    updateCardPreview();
+  }
+
+  function eventCardAt(target) {
+    return target instanceof Element ? target.closest('[data-event]') : null;
+  }
+
+  function wheelDuration(event) {
+    if (!event.ctrlKey || event.metaKey || !event.deltaY || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+    if (drag?.active || calendarDrag?.active) {
+      event.preventDefault();
+      return;
+    }
+    const card = eventCardAt(event.target);
+    const {clientX:x,clientY:y,timeStamp} = event;
+    const continuing = durationScroll && timeStamp-durationScroll.lastWheel < 400 &&
+      Math.hypot(x-durationScroll.x,y-durationScroll.y) < 8;
+    if (!continuing) {
+      durationScroll = card
+        ? {id:card.dataset.event,day:card.dataset.eventDay,x,y,distance:0,direction:0}
+        : null;
+    }
+    if (!durationScroll) return;
+    event.preventDefault();
+    const gesture = durationScroll;
+    gesture.lastWheel = timeStamp;
+    const direction = event.deltaY < 0 ? 1 : -1;
+    if (direction !== gesture.direction) {
+      gesture.direction = direction;
+      gesture.distance = 0;
+    }
+    gesture.distance += event.deltaMode === 0 ? Math.abs(event.deltaY) : 24;
+    if (gesture.distance < 24) return;
+    gesture.distance = 0;
+
+    const record = state.events.find(item => item.id === gesture.id);
+    if (!record || eventCalendar(record)?.locked) return;
+    const step = 5*60000;
+    const minimum = Math.min(record.end,record.start+step);
+    const end = Math.max(minimum,record.end+direction*step);
+    if (end === record.end) return;
+
+    const previousEvents = state.events;
+    state.events = state.events.map(item => item === record ? {...record,end,example:false} : item);
+    save();
+    renderBoard();
+    const cards = [...schedule.querySelectorAll('[data-event]')].filter(node => node.dataset.event === gesture.id);
+    hoveredCard = cards.find(node => node.dataset.eventDay === gesture.day) || cards[0] || null;
+    updateCardPreview();
+    if (!gesture.change || undoHistory.at(-1) !== gesture.change) {
+      recordChange(previousEvents,'活動結束時間已調整','活動時間已還原');
+      gesture.change = undoHistory.at(-1);
+    }
+  }
+
+  function menuEvent() {
+    return state.events.find(event => event.id === eventMenuContext?.card?.dataset.event);
+  }
+
+  function availableCalendar(preferred) {
+    if (preferred && !preferred.locked) return preferred;
+    return state.calendars.find(calendar => calendar.visible && !calendar.locked) ||
+      state.calendars.find(calendar => !calendar.locked);
+  }
+
+  function showEventMenu(target,x,y,keyboard = false) {
+    const card = eventCardAt(target);
+    const column = target.closest('[data-time-day]');
+    const cell = target.closest('[data-month-day]');
+    const heading = target.closest('[data-open-day]');
+    const day = column?.dataset.timeDay || cell?.dataset.monthDay || heading?.dataset.openDay || dayKey(selected);
+    const record = card ? state.events.find(event => event.id === card.dataset.event) : null;
+    let minute = null;
+    if (column) minute = keyboard && record ? daySegment(record,fromDay(day)).startMinute : minuteAt(column,y);
+    clearCardPreview();
+    dataMenu.open = false;
+    eventMenuContext = {
+      card,day,minute,trigger:card || heading || schedule,
+      scrollTop:schedule.scrollTop,scrollLeft:schedule.scrollLeft,
+    };
+    find('[data-action="copy-event"]').hidden = !record;
+    find('[data-action="duplicate-event"]').hidden = !record;
+    find('[data-action="duplicate-event"]').disabled = !availableCalendar(record && eventCalendar(record));
+    find('[data-action="paste-event"]').disabled = !copiedEvent || !availableCalendar(eventCalendar(copiedEvent));
+    eventMenu.hidden = false;
+    const left = Math.max(6,Math.min(x,window.innerWidth-eventMenu.offsetWidth-6));
+    const top = Math.max(6,Math.min(y,window.innerHeight-eventMenu.offsetHeight-6));
+    eventMenu.style.left = left + 'px';
+    eventMenu.style.top = top + 'px';
+    const first = eventMenu.querySelector('button:not([hidden]):not(:disabled)');
+    (first || eventMenu).focus({preventScroll:true});
+  }
+
+  function dismissEventMenu(restoreFocus = false) {
+    if (eventMenu.hidden) return;
+    eventMenu.hidden = true;
+    if (restoreFocus) eventMenuContext?.trigger.focus({preventScroll:true});
+    eventMenuContext = null;
+  }
+
+  function copyEvent() {
+    const source = menuEvent();
+    if (!source) return;
+    copiedEvent = {...source,calendarIds:[...source.calendarIds]};
+    dismissEventMenu(true);
+    notify('已複製活動');
+  }
+
+  function pasteEvent() {
+    if (!copiedEvent || !eventMenuContext) return;
+    const calendar = availableCalendar(eventCalendar(copiedEvent));
+    if (!calendar) return;
+    const {day,minute} = eventMenuContext;
+    const date = fromDay(day);
+    const original = new Date(copiedEvent.start);
+    const start = minute === null
+      ? date.setHours(original.getHours(),original.getMinutes(),original.getSeconds(),original.getMilliseconds())
+      : atMinute(date,minute).getTime();
+    const pasted = {
+      id:uid(),title:copiedEvent.title,start,end:start+copiedEvent.end-copiedEvent.start,
+      calendarIds:[calendar.id],notes:copiedEvent.notes || '',
+    };
+    dismissEventMenu();
+    const previousEvents = state.events;
+    state.events = [...state.events,pasted];
+    calendar.visible = true;
+    save();
+    showSavedEvent(pasted);
+    recordChange(previousEvents,'活動已貼上至「' + calendar.name + '」','已復原貼上活動');
+  }
+
+  function duplicateEvent(source) {
+    if (!source) return;
+    dismissEventMenu(true);
+    openEvent(selected,540,source,true);
+  }
+
+  function duplicateEditingEvent() {
+    if (!editingEvent || eventCalendar(editingEvent)?.locked) return;
+    editingEvent = null;
+    deletePending = false;
+    setEventMode(true);
+    formSnapshots.set(eventForm,null);
+    eventForm.elements.title.focus();
+  }
+
+  function requestClose(modal) {
+    const form = modal.querySelector('form');
+    if (!form || formSnapshot(form) === formSnapshots.get(form)) {
+      modal.close();
+      return;
+    }
+    discardTarget = modal;
+    discardModal.showModal();
+    find('[data-action="keep-editing"]').focus();
+  }
+
+  function closeDiscard(discard) {
+    const target = discardTarget;
+    discardTarget = null;
+    discardModal.close();
+    if (discard) target?.close();
+  }
+
+  function outsideDialog(event,modal) {
+    const {top,right,bottom,left} = modal.getBoundingClientRect();
+    return event.target === modal &&
+      (event.clientX < left || event.clientX >= right || event.clientY < top || event.clientY >= bottom);
+  }
+
+  for (const modal of [eventModal,calendarModal,exportModal,discardModal]) {
+    const close = () => modal === discardModal ? closeDiscard(false) : requestClose(modal);
+    let pressedOutside = false;
+    modal.addEventListener('pointerdown', event => { pressedOutside = outsideDialog(event,modal); });
+    modal.addEventListener('click', event => {
+      if (pressedOutside && outsideDialog(event,modal)) close();
+      pressedOutside = false;
+    });
+    modal.addEventListener('cancel', event => {
+      event.preventDefault();
+      close();
+    });
+  }
+
+  const actions = {
+    'new-event':() => openEvent(selected),
+    'new-calendar':() => openCalendar(),
+    'toggle-sidebar':toggleSidebar,
+    'zoom-in':() => changeZoom(1),
+    'zoom-out':() => changeZoom(-1),
+    'zoom-reset':() => changeZoom(0),
+    'import-json':() => { dataMenu.open = false; fileInput.click(); },
+    'export-json':exportJson,
+    'select-json':() => { find('#rixu-export-text').focus(); find('#rixu-export-text').select(); },
+    'mini-prev':() => { miniMonth = shiftMonth(miniMonth,-1); renderSidebar(); },
+    'mini-next':() => { miniMonth = shiftMonth(miniMonth,1); renderSidebar(); },
+    'today':() => pickDate(today()),
+    'prev':() => navigate(-1),
+    'next':() => navigate(1),
+    'close':button => requestClose(button.closest('dialog')),
+    'keep-editing':() => closeDiscard(false),
+    'discard-changes':() => closeDiscard(true),
+    'delete-event':deleteEvent,
+    'delete-calendar':deleteCalendar,
+    'copy-event':copyEvent,
+    'paste-event':pasteEvent,
+    'duplicate-event':() => duplicateEvent(menuEvent()),
+    'duplicate-editing':duplicateEditingEvent,
+    'clear-examples':clearExamples,
+    'undo':undoLastChange,
+  };
+
+  root.addEventListener('click', event => {
+    if (performance.now() < ignoreClickUntil && schedule.contains(event.target)) {
+      event.preventDefault();
+      return;
+    }
+    const action = event.target.closest('[data-action]');
+    if (action) return actions[action.dataset.action](action);
+    const viewButton = event.target.closest('[data-view]');
+    if (viewButton) return pickDate(selected,viewButton.dataset.view);
+    const dateButton = event.target.closest('[data-date]');
+    if (dateButton) return pickDate(fromDay(dateButton.dataset.date));
+    const dayButton = event.target.closest('[data-open-day]');
+    if (dayButton) return pickDate(fromDay(dayButton.dataset.openDay),'day');
+    const lockButton = event.target.closest('[data-lock-calendar]');
+    if (lockButton) return toggleCalendarLock(lockButton.dataset.lockCalendar);
+    const calendarButton = event.target.closest('[data-edit-calendar]');
+    if (calendarButton) return openCalendar(calendarById(calendarButton.dataset.editCalendar));
+    if (event.target.closest('[data-resize]')) return;
+    const eventButton = event.target.closest('[data-event]');
+    if (eventButton) {
+      const existing = state.events.find(item => item.id === eventButton.dataset.event);
+      return openEvent(selected,540,existing);
+    }
+    const column = event.target.closest('[data-time-day]');
+    if (column && event.clientY >= column.getBoundingClientRect().top) {
+      return openEvent(fromDay(column.dataset.timeDay), minuteAt(column,event.clientY));
+    }
+    const cell = event.target.closest('[data-month-day]');
+    if (cell) openEvent(fromDay(cell.dataset.monthDay));
+  });
+  document.addEventListener('click', event => {
+    if (dataMenu.open && !dataMenu.contains(event.target)) dataMenu.open = false;
+    if (!eventMenu.contains(event.target)) dismissEventMenu();
+  });
+  fileInput.addEventListener('change',importJson);
+  notesToggle.addEventListener('change',() => {
+    state.showNotes = notesToggle.checked;
+    save();
+    renderBoard();
+  });
+  sidebarMedia.addEventListener('change',applySidebar);
+  schedule.addEventListener('pointerover', event => {
+    if (event.pointerType === 'touch') return;
+    const card = eventCardAt(event.target);
+    if (card === hoveredCard) return;
+    hoveredCard = card;
+    updateCardPreview();
+  });
+  schedule.addEventListener('wheel',wheelDuration,{passive:false});
+  schedule.addEventListener('pointerout', event => {
+    if (event.pointerType === 'touch' || !hoveredCard || eventCardAt(event.target) !== hoveredCard) return;
+    const card = eventCardAt(event.relatedTarget);
+    if (card === hoveredCard) return;
+    hoveredCard = card && schedule.contains(card) ? card : null;
+    updateCardPreview();
+  });
+  schedule.addEventListener('focusin', event => {
+    const card = eventCardAt(event.target);
+    focusedCard = card?.matches(':focus-visible') ? card : null;
+    updateCardPreview();
+  });
+  schedule.addEventListener('focusout', event => {
+    if (eventCardAt(event.target) !== focusedCard) return;
+    focusedCard = null;
+    updateCardPreview();
+  });
+  schedule.addEventListener('scroll',() => {
+    if (eventMenuContext && (schedule.scrollTop !== eventMenuContext.scrollTop ||
+      schedule.scrollLeft !== eventMenuContext.scrollLeft)) dismissEventMenu();
+    if (hoveredCard || focusedCard) updateCardPreview();
+  });
+  window.addEventListener('resize',() => {
+    dismissEventMenu();
+    if (hoveredCard || focusedCard) updateCardPreview();
+  });
+  window.addEventListener('scroll',() => {
+    if (hoveredCard || focusedCard) updateCardPreview();
+  });
+  schedule.addEventListener('contextmenu', event => {
+    if (!event.target.closest('[data-event],[data-time-day],[data-month-day],[data-open-day]')) return;
+    event.preventDefault();
+    if (!drag?.active) showEventMenu(event.target,event.clientX,event.clientY);
+  });
+  schedule.addEventListener('keydown', event => {
+    if (event.key !== 'ContextMenu' && !(event.key === 'F10' && event.shiftKey)) return;
+    const trigger = event.target.closest('[data-event],[data-open-day]') || schedule;
+    event.preventDefault();
+    const bounds = trigger.getBoundingClientRect();
+    showEventMenu(trigger,bounds.left+8,trigger === schedule ? bounds.top+8 : bounds.bottom,true);
+  });
+  eventMenu.addEventListener('keydown', event => {
+    if (event.key === 'Tab') dismissEventMenu(true);
+    const items = [...eventMenu.querySelectorAll('button:not([hidden]):not(:disabled)')];
+    if (!items.length) return;
+    const index = items.indexOf(document.activeElement);
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      const direction = event.key === 'ArrowDown' ? 1 : -1;
+      const next = index < 0 ? (direction > 0 ? 0 : items.length-1) : (index+direction+items.length)%items.length;
+      items[next].focus();
+    }
+  });
+
+  calendarList.addEventListener('change', event => {
+    const calendar = calendarById(event.target.dataset.filter);
+    if (!calendar) return;
+    calendar.visible = event.target.checked;
+    save();
+    renderBoard();
+  });
+
+  function moveCalendar(id,index,restoreFocus = false) {
+    const from = state.calendars.findIndex(calendar => calendar.id === id);
+    if (from < 0 || index < 0 || index >= state.calendars.length || index === from) return;
+    const [calendar] = state.calendars.splice(from,1);
+    state.calendars.splice(index,0,calendar);
+    save();
+    renderSidebar();
+    renderBoard();
+    if (restoreFocus) {
+      const row = [...calendarList.querySelectorAll('[data-sidebar-calendar]')].find(item => item.dataset.sidebarCalendar === id);
+      row.querySelector('[data-calendar-grip]').focus({preventScroll:true});
+    }
+    notify('「' + calendar.name + '」已移至第 ' + (index+1) + ' 位');
+  }
+
+  function clearCalendarMarker() {
+    calendarDrag.marker?.classList.remove('order-before','order-after');
+    calendarDrag.marker = null;
+    calendarDrag.index = null;
+  }
+
+  function updateCalendarDrop(x,y) {
+    clearCalendarMarker();
+    const rows = [...calendarList.querySelectorAll('[data-sidebar-calendar]')];
+    if (rows.length < 2 || !rows.includes(calendarDrag.row)) return;
+    const bounds = calendarList.getBoundingClientRect();
+    if (x < bounds.left-12 || x > bounds.right+12 || y < bounds.top-16 ||
+      y > rows.at(-1).getBoundingClientRect().bottom+16) return;
+    const others = rows.filter(row => row !== calendarDrag.row);
+    const before = others.findIndex(row => {
+      const rect = row.getBoundingClientRect();
+      return y < rect.top+rect.height/2;
+    });
+    calendarDrag.index = before < 0 ? others.length : before;
+    calendarDrag.marker = before < 0 ? others.at(-1) : others[before];
+    calendarDrag.marker.classList.add(before < 0 ? 'order-after' : 'order-before');
+  }
+
+  function scrollDuringCalendarDrag() {
+    if (!calendarDrag?.active) return;
+    const {x,y} = calendarDrag;
+    const bounds = calendarList.getBoundingClientRect();
+    if (x >= bounds.left-12 && x <= bounds.right+12) {
+      const oldTop = window.scrollY;
+      if (y < 25 && bounds.top < 0) window.scrollBy(0,-8);
+      if (y > window.innerHeight-25 && bounds.bottom > window.innerHeight) window.scrollBy(0,8);
+      if (oldTop !== window.scrollY) updateCalendarDrop(x,y);
+    }
+    calendarDrag.frame = requestAnimationFrame(scrollDuringCalendarDrag);
+  }
+
+  calendarList.addEventListener('keydown', event => {
+    const grip = event.target.closest('[data-calendar-grip]');
+    if (!grip || calendarDrag || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
+    event.preventDefault();
+    const id = grip.closest('[data-sidebar-calendar]').dataset.sidebarCalendar;
+    const from = state.calendars.findIndex(calendar => calendar.id === id);
+    moveCalendar(id,from+(event.key === 'ArrowUp' ? -1 : 1),true);
+  });
+
+  calendarList.addEventListener('pointerdown', event => {
+    const grip = event.target.closest('[data-calendar-grip]');
+    if (!grip || event.button !== 0 || calendarDrag || drag || state.calendars.length < 2) return;
+    calendarDrag = {
+      grip,row:grip.closest('[data-sidebar-calendar]'),pointerId:event.pointerId,
+      startY:event.clientY,x:event.clientX,y:event.clientY,active:false,index:null,
+    };
+  });
+
+  document.addEventListener('pointermove', event => {
+    if (!calendarDrag || event.pointerId !== calendarDrag.pointerId) return;
+    calendarDrag.x = event.clientX;
+    calendarDrag.y = event.clientY;
+    if (!calendarDrag.active && Math.abs(event.clientY-calendarDrag.startY) > 4) {
+      calendarDrag.active = true;
+      calendarDrag.grip.setPointerCapture(event.pointerId);
+      calendarDrag.row.classList.add('order-source');
+      calendarList.classList.add('calendar-ordering');
+      clearCardPreview();
+      scrollDuringCalendarDrag();
+    }
+    if (calendarDrag.active) updateCalendarDrop(event.clientX,event.clientY);
+  });
+
+  function finishCalendarDrag(event,cancel = false) {
+    if (!calendarDrag || event.pointerId !== calendarDrag.pointerId) return;
+    const {grip,row,index,active,frame} = calendarDrag;
+    cancelAnimationFrame(frame);
+    clearCalendarMarker();
+    row.classList.remove('order-source');
+    calendarList.classList.remove('calendar-ordering');
+    if (grip.hasPointerCapture(event.pointerId)) grip.releasePointerCapture(event.pointerId);
+    calendarDrag = null;
+    if (active && !cancel && index !== null) moveCalendar(row.dataset.sidebarCalendar,index);
+  }
+
+  document.addEventListener('pointerup', event => finishCalendarDrag(event));
+  document.addEventListener('pointercancel', event => finishCalendarDrag(event,true));
+
+  function pointerMinute(column,y,offset) {
+    return (y-column.getBoundingClientRect().top-offset)/hourHeight()*60;
+  }
+
+  function minuteAt(column, y, offset = 0) {
+    return Math.min(1425,Math.max(0,Math.floor(pointerMinute(column,y,offset)/15)*15));
+  }
+
+  function clearDropMarker() {
+    drag.target?.classList.remove('drop-target');
+    drag.snapCard?.classList.remove('snap-target');
+    drag.ghosts.forEach(ghost => ghost.remove());
+    drag.ghosts = [];
+    drag.target = null;
+    drag.snapCard = null;
+    drag.range = null;
+    dragFeedback.hidden = true;
+  }
+
+  function drawDragFeedback(x,y,label,value,detail = '') {
+    dragFeedbackLabel.textContent = label;
+    dragFeedbackValue.textContent = value;
+    dragFeedbackDetail.textContent = detail;
+    dragFeedbackDetail.hidden = !detail;
+    dragFeedback.hidden = false;
+    const width = dragFeedback.offsetWidth;
+    const height = dragFeedback.offsetHeight;
+    const left = x+width+20 <= window.innerWidth ? x+12 : x-width-12;
+    const top = y-height >= 20 ? y-height-12 : y+12;
+    dragFeedback.style.left = Math.max(8,Math.min(left,window.innerWidth-width-8)) + 'px';
+    dragFeedback.style.top = Math.max(8,Math.min(top,window.innerHeight-height-8)) + 'px';
+  }
+
+  function drawTimePreview(range) {
+    const event = {...drag.event,...range};
+    schedule.querySelectorAll('[data-time-day]').forEach(column => {
+      const day = fromDay(column.dataset.timeDay);
+      if (!touches(event,day,addDays(day,1))) return;
+      const {startMinute,endMinute} = daySegment(event,day);
+      const ghost = document.createElement('div');
+      ghost.className = 'event ghost';
+      ghost.setAttribute('aria-hidden','true');
+      ghost.style.cssText = paletteStyle(drag.calendar) + ';left:4px;right:4px;top:calc(var(--hour) * ' + startMinute/60 +
+        ');height:max(9px,calc(var(--hour) * ' + (endMinute-startMinute)/60 + ' - 1px))';
+      const title = document.createElement('strong');
+      const time = document.createElement('span');
+      title.textContent = event.title;
+      time.className = 'event-time';
+      time.textContent = timeKey(new Date(event.start)) + (event.end > event.start ? ' – ' + timeKey(new Date(event.end)) : '');
+      ghost.append(title,time);
+      column.append(ghost);
+      drag.ghosts.push(ghost);
+    });
+  }
+
+  function timelineDrop(column,y) {
+    const day = fromDay(column.dataset.timeDay);
+    const {start,end} = drag.event;
+    if (drag.resize) {
+      const minute = Math.min(1440,Math.max(0,Math.round(pointerMinute(column,y,drag.offset)/5)*5));
+      return {start,end:Math.max(start+5*60000,atMinute(day,minute).getTime())};
+    }
+    const minute = minuteAt(column,y,drag.offset);
+    const offset = atMinute(day,minute).getTime()-drag.segmentStart;
+    return {start:start+offset,end:end+offset};
+  }
+
+  function monthDrop(cell) {
+    const targetDay = fromDay(cell.dataset.monthDay);
+    const sourceDay = fromDay(drag.card.dataset.eventDay);
+    const delta = Math.round((targetDay-sourceDay)/86400000);
+    const {start,end} = drag.event;
+    if (drag.resize) {
+      const resizedEnd = addDays(new Date(end),delta).getTime();
+      return resizedEnd < start ? null : {start,end:resizedEnd};
+    }
+    const newStart = addDays(new Date(start),delta).getTime();
+    return {start:newStart,end:newStart+end-start};
+  }
+
+  function snapDrop(target) {
+    if (!drag.control) return null;
+    const card = eventCardAt(target);
+    if (!card || card.dataset.event === drag.event.id) return null;
+    const event = state.events.find(item => item.id === card.dataset.event);
+    if (!event || (drag.resize && event.start < drag.event.start)) return null;
+    drag.snapCard = card;
+    card.classList.add('snap-target');
+    return drag.resize
+      ? {start:drag.event.start,end:event.start}
+      : {start:event.end,end:event.end+drag.event.end-drag.event.start};
+  }
+
+  function previewDrop(x,y) {
+    clearDropMarker();
+    if (!drag.moved) return;
+    const target = document.elementFromPoint(x,y);
+    if (!target || !schedule.contains(target)) return;
+    const column = target.closest('[data-time-day]');
+    const cell = target.closest('[data-month-day]');
+    drag.range = snapDrop(target);
+    if (column) {
+      drag.range ??= timelineDrop(column,y);
+      drawTimePreview(drag.range);
+    }
+    if (cell) {
+      drag.range ??= monthDrop(cell);
+      if (drag.range) {
+        const alignedDay = dayKey(new Date(drag.resize ? drag.range.end : drag.range.start));
+        drag.target = drag.snapCard
+          ? schedule.querySelector('[data-month-day="' + alignedDay + '"]')
+          : cell;
+        drag.target?.classList.add('drop-target');
+      }
+    }
+    if (!drag.range) return;
+    if (drag.resize) {
+      const end = new Date(drag.range.end);
+      const detail = drag.snapCard ? '對齊開始時間 ' + shortDate(end) + ' ' + timeKey(end) : '';
+      drawDragFeedback(x,y,'活動長度',eventDuration(drag.range),detail);
+    } else if (drag.snapCard) {
+      const start = new Date(drag.range.start);
+      drawDragFeedback(x,y,'對齊結束時間',shortDate(start) + ' ' + timeKey(start));
+    }
+  }
+
+  function startDrag() {
+    if (!drag || drag.active || drag.calendar?.locked) return;
+    drag.active = true;
+    clearCardPreview();
+    drag.cards.forEach(card => card.classList.add('drag-source'));
+    root.classList.add('dragging',drag.resize ? (view === 'month' ? 'resizing-month' : 'resizing-time') : 'moving');
+    drag.card.setPointerCapture(drag.pointerId);
+  }
+
+  function scrollDuringDrag() {
+    if (!drag?.active) return;
+    const bounds = schedule.getBoundingClientRect();
+    const sticky = schedule.querySelector('.timeline-head,.month-weekdays')?.offsetHeight || 0;
+    const {x,y} = drag;
+    if (x >= bounds.left && x < bounds.right && y >= bounds.top && y < bounds.bottom) {
+      const oldTop = schedule.scrollTop;
+      const oldLeft = schedule.scrollLeft;
+      if (y < bounds.top+sticky+18) schedule.scrollTop -= 8;
+      if (y > bounds.bottom-24) schedule.scrollTop += 8;
+      if (schedule.scrollWidth > schedule.clientWidth) {
+        if (x < bounds.left+22) schedule.scrollLeft -= 8;
+        if (x > bounds.right-22) schedule.scrollLeft += 8;
+      }
+      if (oldTop !== schedule.scrollTop || oldLeft !== schedule.scrollLeft) previewDrop(x,y);
+    }
+    drag.frame = requestAnimationFrame(scrollDuringDrag);
+  }
+
+  schedule.addEventListener('pointerdown', event => {
+    const card = event.target.closest('[data-event]');
+    if (!card || event.button !== 0 || drag || calendarDrag) return;
+    durationScroll = null;
+    const record = state.events.find(item => item.id === card.dataset.event);
+    if (!record) return;
+    const day = fromDay(card.dataset.eventDay);
+    const segmentStart = Math.max(record.start,day.getTime());
+    const resize = Boolean(event.target.closest('[data-resize]'));
+    const column = card.closest('[data-time-day]');
+    let anchor = card.getBoundingClientRect().top;
+    if (resize && column) {
+      const endMinute = record.end >= addDays(day,1).getTime() ? 1440 : minutes(new Date(record.end));
+      anchor = column.getBoundingClientRect().top + endMinute/60*hourHeight();
+    }
+    drag = {
+      card,event:record,pointerId:event.pointerId,segmentStart,offset:event.clientY-anchor,resize,
+      startX:event.clientX,startY:event.clientY,x:event.clientX,y:event.clientY,control:event.ctrlKey,
+      active:false,moved:false,ghosts:[],
+      cards:[...schedule.querySelectorAll('[data-event]')].filter(node => node.dataset.event === record.id),
+      calendar:eventCalendar(record),
+    };
+    if (event.pointerType === 'touch' && !drag.calendar?.locked) {
+      drag.timer = setTimeout(() => {
+        startDrag();
+        scrollDuringDrag();
+      }, 260);
+    }
+  });
+
+  document.addEventListener('pointermove', event => {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    drag.x = event.clientX;
+    drag.y = event.clientY;
+    drag.control = event.ctrlKey;
+    const threshold = drag.resize && event.pointerType === 'mouse' ? 2 : 6;
+    if (Math.hypot(event.clientX-drag.startX,event.clientY-drag.startY) > threshold) drag.moved = true;
+    if (drag.calendar?.locked) return;
+    if (!drag.active && drag.moved) {
+      clearTimeout(drag.timer);
+      startDrag();
+      scrollDuringDrag();
+    }
+    if (drag.active) previewDrop(event.clientX,event.clientY);
+  });
+
+  function finishDrag(event, cancel = false) {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    clearTimeout(drag.timer);
+    cancelAnimationFrame(drag.frame);
+    if (!cancel && drag.active && drag.control !== event.ctrlKey) {
+      drag.control = event.ctrlKey;
+      previewDrop(event.clientX,event.clientY);
+    }
+    const {card,cards,event:original,active,moved,range,resize} = drag;
+    clearDropMarker();
+    cards.forEach(item => item.classList.remove('drag-source'));
+    root.classList.remove('dragging','moving','resizing-month','resizing-time');
+    drag = null;
+    if (!active) {
+      if (moved) ignoreClickUntil = performance.now()+120;
+      return;
+    }
+    if (card.hasPointerCapture(event.pointerId)) card.releasePointerCapture(event.pointerId);
+    ignoreClickUntil = performance.now()+120;
+    if (cancel || !range || eventCalendar(original)?.locked || (range.start === original.start && range.end === original.end)) return;
+    const updated = {...original,...range,example:false};
+    const previousEvents = state.events;
+    state.events = state.events.map(item => item.id === original.id ? updated : item);
+    save();
+    render();
+    recordChange(previousEvents,resize ? '活動結束時間已調整' : '活動時間已調整','活動時間已還原');
+  }
+
+  function updateDragControl(event) {
+    if (event.key !== 'Control' || !drag?.active || drag.control === event.ctrlKey) return;
+    drag.control = event.ctrlKey;
+    previewDrop(drag.x,drag.y);
+  }
+
+  document.addEventListener('pointerup', event => finishDrag(event));
+  document.addEventListener('pointercancel', event => finishDrag(event,true));
+  document.addEventListener('keyup',event => {
+    if (event.key === 'Control' && !event.ctrlKey) durationScroll = null;
+    updateDragControl(event);
+  });
+  document.addEventListener('keydown', event => {
+    updateDragControl(event);
+    if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'z' &&
+      !drag?.active && !calendarDrag?.active && !root.querySelector('dialog[open]') && undoLastChange()) {
+      event.preventDefault();
+      return;
+    }
+    if (view === 'day' && (event.key === 'ArrowLeft' || event.key === 'ArrowRight') &&
+      !event.defaultPrevented && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey &&
+      !event.target.closest?.('input,textarea,select,[contenteditable]') &&
+      !drag && !calendarDrag && eventMenu.hidden && !dataMenu.open && !root.querySelector('dialog[open]')) {
+      event.preventDefault();
+      const focusInSchedule = schedule.contains(document.activeElement);
+      navigate(event.key === 'ArrowLeft' ? -1 : 1);
+      if (focusInSchedule) schedule.focus({preventScroll:true});
+      return;
+    }
+    if (event.key !== 'Escape') return;
+    if (drag) finishDrag({pointerId:drag.pointerId},true);
+    if (calendarDrag) finishCalendarDrag({pointerId:calendarDrag.pointerId},true);
+    dismissEventMenu(true);
+    if (!eventTooltip.hidden) clearCardPreview();
+    if (dataMenu.open) {
+      dataMenu.open = false;
+      dataMenu.querySelector('summary').focus();
+    }
+  });
+
+  paintIcons(root);
+  timePickers.forEach(picker => {
+    bindTimePart(picker,picker.hour);
+    bindTimePart(picker,picker.minute);
+  });
+  notesToggle.checked = state.showNotes !== false;
+  applySidebar();
+  applyZoom();
+  if ((seededExamples || migratedCalendars) && storageWorks) save();
+  render(true);
+  setInterval(() => {
+    const marker = schedule.querySelector('.now-line');
+    if (marker) marker.style.top = 'calc(var(--hour) * ' + minutes(new Date())/60 + ')';
+  },60000);
+})();
+</script>
+<style>
+  #rixu-calendar .clear-examples {
+    font:inherit; font-size:11px; color:var(--muted); border:0; background:transparent; border-radius:5px;
+    padding:4px 7px; margin-top:8px; text-decoration:underline; text-underline-offset:3px;
+  }
+  #rixu-calendar .clear-examples:hover { background:var(--soft) }
+  #rixu-calendar.dragging, #rixu-calendar.dragging * { cursor:grabbing!important; user-select:none }
+  #rixu-calendar.resizing-time, #rixu-calendar.resizing-time * { cursor:ns-resize!important }
+  #rixu-calendar.resizing-month, #rixu-calendar.resizing-month * { cursor:ew-resize!important }
+</style>
+</body>
+</html>
