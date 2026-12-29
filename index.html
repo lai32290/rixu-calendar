@@ -12,6 +12,7 @@
     <div class="wordmark"><span class="logo" data-icon="brand"></span><strong>日序</strong></div>
     <span class="top-divider"></span><span class="top-label">行事曆</span>
     <div class="top-actions">
+      <button type="button" class="button help-button" data-action="help" aria-label="使用說明" title="使用說明" data-icon="help"></button>
       <details id="rixu-data-menu" class="data-menu">
         <summary class="button" title="匯入或匯出 JSON" aria-label="行事曆資料"><span data-icon="data"></span><span>資料</span></summary>
         <div class="data-options">
@@ -150,6 +151,35 @@
     <textarea id="rixu-export-text" class="export-text" aria-label="行事曆 JSON" rows="10" readonly></textarea>
     <footer class="modal-foot"><div class="modal-actions"><button type="button" class="button primary" data-action="select-json">選取全部</button></div></footer>
   </dialog>
+  <dialog class="modal" id="rixu-help-modal" aria-labelledby="rixu-help-title">
+    <header class="modal-head"><div class="modal-symbol" data-icon="help"></div><button type="button" class="icon-button close" data-action="close" aria-label="關閉" data-icon="close"></button></header>
+    <h2 id="rixu-help-title">使用說明</h2>
+    <h3>活動</h3>
+    <dl class="help-list">
+      <div><dt>新增</dt><dd>點選時間表的空白處，或按「新增活動」。</dd></div>
+      <div><dt>編輯</dt><dd>點選活動。</dd></div>
+      <div><dt>移動</dt><dd>拖曳活動；觸控裝置請先長按再拖曳。</dd></div>
+      <div><dt>調整長度</dt><dd>拖曳活動的結束邊緣，或將游標移到活動上，按住 <kbd>Ctrl</kbd> 並捲動滾輪。</dd></div>
+      <div><dt>接續活動</dt><dd>拖曳時按住 <kbd>Ctrl</kbd>，移到另一個活動上，即可接在它之後。</dd></div>
+      <div><dt>複製、刪除</dt><dd>在活動上按右鍵；觸控裝置請點選活動後操作。</dd></div>
+      <div><dt>貼上</dt><dd>複製活動後，在想要的時間按右鍵。</dd></div>
+    </dl>
+    <h3>行事曆</h3>
+    <dl class="help-list">
+      <div><dt>新增</dt><dd>按「我的行事曆」旁的＋。</dd></div>
+      <div><dt>顯示、隱藏</dt><dd>勾選或取消勾選行事曆。</dd></div>
+      <div><dt>鎖定</dt><dd>按鎖頭圖示，避免活動被更改。</dd></div>
+      <div><dt>編輯</dt><dd>按鉛筆圖示，可更改名稱與顏色。</dd></div>
+      <div><dt>排序</dt><dd>拖曳行事曆左側的點狀圖示。</dd></div>
+      <div><dt>刪除</dt><dd>在行事曆上按右鍵，或按鉛筆圖示；其中的活動會一併刪除。</dd></div>
+    </dl>
+    <h3>其他</h3>
+    <dl class="help-list">
+      <div><dt>切換日期</dt><dd>在「日」檢視按 <kbd>←</kbd> <kbd>→</kbd>。</dd></div>
+      <div><dt>復原</dt><dd>按 <kbd>Ctrl</kbd>＋<kbd>Z</kbd>（Mac 為 <kbd>⌘</kbd>＋<kbd>Z</kbd>）。重新整理頁面後無法復原。</dd></div>
+      <div><dt>備份</dt><dd>資料只儲存在此瀏覽器。用「資料」→「匯出 JSON」備份，再用「匯入 JSON」還原。</dd></div>
+    </dl>
+  </dialog>
   <dialog class="modal small-modal confirm-modal" id="rixu-discard-modal" aria-labelledby="rixu-discard-title" role="alertdialog">
     <h2 id="rixu-discard-title">捨棄未儲存的變更？</h2>
     <footer class="modal-foot"><div class="modal-actions">
@@ -218,6 +248,7 @@
   #rixu-calendar .primary { color:white; background:var(--purple); border-color:var(--purple); box-shadow:0 2px 4px #5432a523 }
   #rixu-calendar .primary:hover { background:var(--purple-deep); border-color:var(--purple-deep) }
   #rixu-calendar .topbar .primary { min-height:39px; padding:0 15px }
+  #rixu-calendar .help-button { width:39px; min-height:39px; padding:0; color:var(--muted) }
   #rixu-calendar .sidebar-toggle { width:36px; padding:0; color:var(--muted) }
   #rixu-calendar .sidebar-toggle[aria-expanded="true"] { color:var(--purple-deep); background:var(--soft) }
   #rixu-calendar .data-menu { position:relative }
@@ -518,6 +549,12 @@
   }
   #rixu-calendar .field input, #rixu-calendar .field textarea { margin-top:5px }
   #rixu-calendar textarea { resize:vertical }
+  #rixu-calendar .modal h3 { font-size:14px; margin:16px 0 4px; color:var(--purple-deep) }
+  #rixu-calendar .help-list { margin:0; font-size:13px }
+  #rixu-calendar .help-list div { display:grid; grid-template-columns:88px minmax(0,1fr); gap:10px; padding:5px 0; border-bottom:1px solid var(--line) }
+  #rixu-calendar .help-list dt { font-weight:650 }
+  #rixu-calendar .help-list dd { margin:0; color:var(--muted) }
+  #rixu-calendar kbd { padding:0 5px; border:1px solid var(--line); border-radius:4px; background:var(--canvas); font:inherit; font-size:12px }
   #rixu-calendar .export-text {
     display:block; width:100%; padding:9px; border:1px solid var(--line); border-radius:7px;
     background:var(--canvas); font:12px/1.5 system-ui, sans-serif;
@@ -626,6 +663,7 @@
   const eventModal = find('#rixu-event-modal');
   const calendarModal = find('#rixu-calendar-modal');
   const exportModal = find('#rixu-export-modal');
+  const helpModal = find('#rixu-help-modal');
   const discardModal = find('#rixu-discard-modal');
   const eventForm = find('#rixu-event-form');
   const timePickers = [...eventForm.querySelectorAll('.time-picker')].map(group => ({
@@ -671,6 +709,7 @@
     edit:'<path d="m14 6 4 4M5 19l4.8-1.1L20 7.7 16.3 4 6.1 14.2 5 19Z"/>',
     lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4m-4 4v2"/>',
     unlock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2m-3.5 10v2"/>',
+    help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1.9-1.1 1.8m0 3h.01"/>',
     trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5m4-5v5"/>',
     close:'<path d="m6 6 12 12M18 6 6 18"/>',
     check:'<path d="m5 12 4 4L19 6"/>',
@@ -1932,7 +1971,7 @@
       (event.clientX < left || event.clientX >= right || event.clientY < top || event.clientY >= bottom);
   }
 
-  for (const modal of [eventModal,calendarModal,exportModal,discardModal]) {
+  for (const modal of [eventModal,calendarModal,exportModal,helpModal,discardModal]) {
     const close = () => modal === discardModal ? closeDiscard(false) : requestClose(modal);
     let pressedOutside = false;
     modal.addEventListener('pointerdown', event => { pressedOutside = outsideDialog(event,modal); });
@@ -1947,6 +1986,7 @@
   }
 
   const actions = {
+    'help':() => helpModal.showModal(),
     'new-event':() => openEvent(selected),
     'new-calendar':() => openCalendar(),
     'toggle-sidebar':toggleSidebar,
