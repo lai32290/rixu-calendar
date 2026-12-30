@@ -42,6 +42,10 @@
         <div class="sidebar-heading"><h2>我的行事曆</h2><button type="button" class="icon-button add-calendar" data-action="new-calendar" aria-label="新增行事曆" title="新增行事曆" data-icon="plus"></button></div>
         <div id="rixu-calendar-list"></div>
       </section>
+      <section id="rixu-favorites" class="calendars" aria-labelledby="rixu-favorites-title">
+        <div class="sidebar-heading"><h2 id="rixu-favorites-title">收藏的名稱</h2></div>
+        <ul id="rixu-favorite-list" class="favorite-list"></ul>
+      </section>
       <div class="local-note"><span data-icon="shield"></span><span id="rixu-storage-note">資料儲存在此瀏覽器</span></div>
     </aside>
 
@@ -94,7 +98,12 @@
       <h2 id="rixu-event-title">新增活動</h2>
       <p id="rixu-event-locked" class="event-locked-message" hidden>此活動的行事曆已鎖定。</p>
       <fieldset id="rixu-event-fields" class="event-editor-fields" aria-label="活動資料">
-        <label class="field">活動名稱<input name="title" required maxlength="100" placeholder="輸入活動名稱"></label>
+        <div class="title-field">
+          <label class="field">活動名稱<input name="title" required maxlength="100" placeholder="輸入活動名稱" list="rixu-titles" autocomplete="off"></label>
+          <button type="button" class="icon-button" data-action="favorite-title" aria-label="收藏名稱" title="收藏名稱" aria-pressed="false" data-icon="star"></button>
+        </div>
+        <datalist id="rixu-titles"></datalist>
+        <div id="rixu-title-chips" class="title-chips" role="group" aria-label="收藏的名稱"></div>
         <div class="date-fields">
           <fieldset>
             <legend>開始</legend>
@@ -185,6 +194,7 @@
     <dl class="help-list">
       <div><dt>新增</dt><dd>點選時間表的空白處，或按「新增活動」。</dd></div>
       <div><dt>快速新增</dt><dd>按「快速新增」，輸入或貼上多行文字，例如「明天 14:00-15:00 開會」。日期單獨一行時，適用於下方各行；「-10:30 休息」會從上一項的結束時間開始，到 10:30 結束；也可貼上 Excel 的「日期、開始、結束、名稱」欄位。</dd></div>
+      <div><dt>常用名稱</dt><dd>輸入「活動名稱」時，會列出用過的名稱。按旁邊的星號可收藏名稱，再按一次即取消；收藏的名稱會顯示在下方，點選即可填入；側欄的「收藏的名稱」會列出全部收藏，按星號即可取消。選用名稱時，會一併選擇上次使用的行事曆。</dd></div>
       <div><dt>編輯</dt><dd>點選活動。</dd></div>
       <div><dt>移動</dt><dd>拖曳活動；觸控裝置請先長按再拖曳。</dd></div>
       <div><dt>調整長度</dt><dd>拖曳活動的結束邊緣，或將游標移到活動上，按住 <kbd>Ctrl</kbd> 並捲動滾輪。</dd></div>
@@ -361,6 +371,12 @@
   #rixu-calendar .calendar-lock[aria-pressed="true"] { opacity:1; background:var(--soft); color:var(--purple-deep) }
   #rixu-calendar .calendar-lock svg, #rixu-calendar .calendar-edit svg { width:13px; height:13px }
   #rixu-calendar .no-calendars { font-size:12px; color:var(--muted); padding:5px 3px }
+  #rixu-calendar .favorite-list { margin:0; padding:0; list-style:none }
+  #rixu-calendar .favorite-list li { display:flex; align-items:center; gap:4px; min-height:34px; padding-left:3px; border-radius:8px; font-size:13px }
+  #rixu-calendar .favorite-list li:hover { background:#f8f6fc }
+  #rixu-calendar .favorite-list span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+  #rixu-calendar .favorite-list button { flex:none; color:var(--purple) }
+  #rixu-calendar .favorite-list path { fill:currentColor }
   #rixu-calendar .local-note {
     display:flex; align-items:center; gap:8px; color:var(--muted); padding:15px 2px 0; margin-top:auto; font-size:11px;
   }
@@ -580,6 +596,18 @@
   }
   #rixu-calendar .field input, #rixu-calendar .field textarea { margin-top:5px }
   #rixu-calendar textarea { resize:vertical }
+  #rixu-calendar .title-field { display:flex; align-items:flex-end; gap:6px }
+  #rixu-calendar .title-field .field { flex:1 }
+  #rixu-calendar .title-field .icon-button { flex:none; width:36px; height:36px; margin-bottom:12px }
+  #rixu-calendar .title-field .icon-button:disabled { opacity:.38; background:transparent; cursor:default }
+  #rixu-calendar .title-field [aria-pressed="true"] { color:var(--purple) }
+  #rixu-calendar .title-field [aria-pressed="true"] path { fill:currentColor }
+  #rixu-calendar .title-chips { display:flex; flex-wrap:wrap; gap:6px; margin:-5px 0 12px }
+  #rixu-calendar .title-chips button {
+    max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding:4px 10px;
+    border:1px solid var(--line); border-radius:999px; background:var(--soft); color:var(--purple-deep); font-size:12px;
+  }
+  #rixu-calendar .title-chips button:hover { border-color:var(--purple) }
   #rixu-calendar .modal h3 { font-size:14px; margin:16px 0 4px; color:var(--purple-deep) }
   #rixu-calendar .help-list { margin:0; font-size:13px }
   #rixu-calendar .help-list div { display:grid; grid-template-columns:88px minmax(0,1fr); gap:10px; padding:5px 0; border-bottom:1px solid var(--line) }
@@ -684,6 +712,8 @@
     #rixu-calendar[data-inline] .schedule-scroll { height:450px }
   }
   @media (pointer:coarse) {
+    #rixu-calendar .favorite-list button { width:36px; height:36px }
+    #rixu-calendar .title-chips button { min-height:36px; padding-inline:13px }
     #rixu-calendar .calendar-edit, #rixu-calendar .calendar-lock { opacity:1; width:30px; height:36px }
     #rixu-calendar .calendar-grip { width:34px; height:36px }
     #rixu-calendar .field input, #rixu-calendar .field textarea, #rixu-calendar .date-pair input, #rixu-calendar .quick-lines { font-size:16px }
@@ -768,6 +798,7 @@
     unlock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2m-3.5 10v2"/>',
     help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1.9-1.1 1.8m0 3h.01"/>',
     trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5m4-5v5"/>',
+    star:'<path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8Z"/>',
     close:'<path d="m6 6 12 12M18 6 6 18"/>',
     check:'<path d="m5 12 4 4L19 6"/>',
   };
@@ -889,6 +920,7 @@
   }
 
   let state = load();
+  state.favorites ??= [];
   const seededExamples = seedExamples(state);
   let migratedCalendars = false;
   for (const event of state.events) {
@@ -1042,6 +1074,10 @@
     ).join('');
     calendarList.innerHTML = (calendars || '<p class="no-calendars">尚無行事曆</p>') + (state.events.some(event => event.example && !eventCalendar(event)?.locked)
       ? '<button type="button" class="clear-examples" data-action="clear-examples">清除示範活動</button>' : '');
+    find('#rixu-favorites').hidden = !state.favorites.length;
+    find('#rixu-favorite-list').innerHTML = state.favorites.map(title =>
+      '<li><span title="' + escape(title) + '">' + escape(title) + '</span><button type="button" class="icon-button" data-action="remove-favorite" data-title="' +
+      escape(title) + '" aria-label="取消收藏' + escape(title) + '" title="取消收藏">' + svg('star') + '</button></li>').join('');
     updateStorageNote();
     if (hoveredCard || focusedCard) updateCardPreview();
   }
@@ -1371,6 +1407,61 @@
     eventForm.querySelector('.modal-actions [data-action="close"]').textContent = readOnly ? '關閉' : '取消';
   }
 
+  function renderFavorites() {
+    const chips = find('#rixu-title-chips');
+    chips.hidden = !state.favorites.length || find('#rixu-event-fields').disabled;
+    chips.innerHTML = state.favorites.map(title =>
+      '<button type="button" data-action="use-title" title="' + escape(title) + '">' + escape(title) + '</button>').join('');
+    updateFavoriteButton();
+  }
+
+  function updateFavoriteButton() {
+    const title = eventForm.elements.title.value.trim();
+    const button = find('[data-action="favorite-title"]');
+    button.disabled = !title;
+    button.setAttribute('aria-pressed',state.favorites.includes(title));
+  }
+
+  function toggleFavorite() {
+    const title = eventForm.elements.title.value.trim();
+    state.favorites = state.favorites.includes(title) ? state.favorites.filter(item => item !== title) : [...state.favorites,title];
+    save();
+    renderFavorites();
+    renderSidebar();
+  }
+
+  function removeFavorite(button) {
+    const {title} = button.dataset;
+    const index = state.favorites.indexOf(title);
+    state.favorites = state.favorites.filter(item => item !== title);
+    save();
+    renderSidebar();
+    const buttons = root.querySelectorAll('[data-action="remove-favorite"]');
+    buttons[Math.min(index,buttons.length-1)]?.focus();
+    recordChange(state.events,'已取消收藏「' + title + '」','已還原收藏',() => {
+      if (!state.favorites.includes(title)) state.favorites.splice(index,0,title);
+    });
+  }
+
+  function useTitle(button) {
+    eventForm.elements.title.value = button.textContent;
+    selectLastCalendar(button.textContent);
+    updateFavoriteButton();
+  }
+
+  function selectLastCalendar(title) {
+    // New events are appended, so the last match is the most recently created.
+    const id = state.events.findLast(event => event.title === title)?.calendarIds[0];
+    const choice = id && eventForm.querySelector('[name="calendarId"][value="' + CSS.escape(id) + '"]:enabled');
+    if (choice) choice.checked = true;
+  }
+
+  eventForm.elements.title.addEventListener('input', event => {
+    updateFavoriteButton();
+    // Picking from the datalist reports a replacement or no inputType, depending on the browser; typing never does.
+    if (!event.inputType || event.inputType === 'insertReplacementText') selectLastCalendar(event.target.value);
+  });
+
   function openEvent(date, minute = 540, source = null, duplicate = false) {
     if (!state.calendars.length) return openCalendar();
     const sourceCalendar = source ? eventCalendar(source) : null;
@@ -1396,6 +1487,9 @@
     find('#rixu-event-calendars').innerHTML = state.calendars.map(choice =>
       calendarControl(choice,choice.id === calendar.id,'event')).join('');
     setEventMode(duplicate,readOnly);
+    find('#rixu-titles').innerHTML = [...new Set([...state.favorites,...state.events.map(event => event.title).reverse()])]
+      .map(title => '<option value="' + escape(title) + '"></option>').join('');
+    renderFavorites();
     formSnapshots.set(eventForm,duplicate ? null : formSnapshot(eventForm));
     if (!eventModal.open) eventModal.showModal();
     if (readOnly) eventForm.querySelector('.modal-actions [data-action="close"]').focus();
@@ -1786,6 +1880,7 @@
         calendarIds:event.calendarIds,
         notes:event.notes,
       })),
+      favorites:state.favorites,
     };
     const json = JSON.stringify(data,null,2);
     if (root.hasAttribute('data-inline')) {
@@ -1843,7 +1938,11 @@
       eventIds.add(event.id);
       return {id:event.id,title:event.title.trim(),start,end,calendarIds:event.calendarIds.slice(0,1),notes:event.notes || ''};
     });
-    return {calendars,events};
+    const favorites = data.favorites ?? [];
+    if (!Array.isArray(favorites) || !favorites.every(title => typeof title === 'string' && title.trim())) {
+      throw new Error('收藏名稱的資料有誤。');
+    }
+    return {calendars,events,favorites:[...new Set(favorites.map(title => title.trim()))]};
   }
 
   async function importJson() {
@@ -1867,8 +1966,10 @@
     const calendars = rows.calendars.filter(calendar => !calendarIds.has(calendar.id));
     const newEvents = rows.events.filter(event => !eventIds.has(event.id));
     const events = newEvents.filter(event => !eventCalendar(event)?.locked);
+    const favorites = rows.favorites.filter(title => !state.favorites.includes(title));
     const previousEvents = state.events;
-    if (calendars.length || events.length) {
+    if (calendars.length || events.length || favorites.length) {
+      state.favorites.push(...favorites);
       state.calendars.push(...calendars);
       state.events = [...state.events,...events];
       save();
@@ -1885,6 +1986,7 @@
     const skipped = rows.events.length-newEvents.length;
     const lockedSkipped = newEvents.length-events.length;
     const message = '已匯入 ' + events.length + ' 項活動、' + calendars.length + ' 個行事曆' +
+      (favorites.length ? '、' + favorites.length + ' 個收藏名稱' : '') +
       (skipped ? '，略過 ' + skipped + ' 項既有活動' : '') +
       (lockedSkipped ? '，略過 ' + lockedSkipped + ' 項鎖定行事曆的活動' : '');
     if (events.length) recordChange(previousEvents,message,'已復原匯入的活動');
@@ -2184,6 +2286,9 @@
     'paste-event':pasteEvent,
     'duplicate-event':() => duplicateEvent(menuEvent()),
     'duplicate-editing':duplicateEditingEvent,
+    'use-title':useTitle,
+    'favorite-title':toggleFavorite,
+    'remove-favorite':removeFavorite,
     'clear-examples':clearExamples,
     'undo':undoLastChange,
   };

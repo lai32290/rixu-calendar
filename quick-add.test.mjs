@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 
-// index.html has no modules, so the parser and its date helpers are cut out of the page.
+// index.html has no modules, so the functions under test are cut out of the page.
 const html = readFileSync(new URL('./index.html',import.meta.url),'utf8');
 const take = name => html.match(new RegExp('^  (?:function ' + name + '\\([\\s\\S]*?\\n  }|const ' + name + ' = .*)$','m'))[0];
-const source = ['pad','dayKey','timeKey','fromDay','startOfDay','today','addDays','submittedDate','parseQuickLine','parseQuickAdd'].map(take).join('\n');
-const {parseQuickAdd,dayKey,addDays,today} = new Function('selected',source + '\nreturn {parseQuickAdd,dayKey,addDays,today};')(new Date(2027,0,15));
+const source = ['pad','dayKey','timeKey','fromDay','startOfDay','today','addDays','submittedDate','parseQuickLine','parseQuickAdd','parseImport'].map(take).join('\n');
+const {parseQuickAdd,dayKey,addDays,today,parseImport} = new Function('selected','state',source + '\nreturn {parseQuickAdd,dayKey,addDays,today,parseImport};')(new Date(2027,0,15),{calendars:[]});
 
 const local = value => {
   const date = new Date(value);
@@ -54,4 +54,11 @@ test('lines it cannot read are reported, never guessed', () => {
   for (const line of ['1/20 旅行','20/1 09:00 A','2027-02-29','25:00 A','09:00-24:00 A','09:00-10 A','09:00-10:00:00 A','6:30:00 A','09:00','09:00 ' + 'A'.repeat(101)]) {
     assert.equal(typeof parseQuickAdd(line)[0].error,'string',line);
   }
+});
+
+test('favorites in a JSON import are optional, trimmed and checked', () => {
+  const favorites = value => parseImport({version:1,calendars:[],events:[],favorites:value}).favorites;
+  assert.deepEqual(favorites(undefined),[]);
+  assert.deepEqual(favorites(['A',' A ','B']),['A','B']);
+  for (const value of ['A',[1],[' ']]) assert.throws(() => favorites(value),/收藏名稱/);
 });
